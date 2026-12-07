@@ -2190,24 +2190,43 @@ window.selectStamp = function(path) {
 // 7. 아바타 모달 로직
 // ==========================================
 let avatarRound = null;
+let avatarRevealTimer = null;
 let rewardPicker = false;
 let rewardSaving = false;
 
 window.openAvatarRound = function() {
-    if (!currentClass || window.gagaReadOnly) return;
+    if (!currentClass || window.gagaReadOnly || avatarRound) return;
     const selected = pickAvatarStudents(classData[currentClass] || []);
     avatarRound = { className: currentClass, numbers: selected.map(s => s.no) };
     document.getElementById('avatar-round').style.display = 'flex';
-    renderAvatarRound();
+    const grid = document.getElementById('avatar-round-students');
+    if (selected.length && !window.matchMedia('(prefers-reduced-motion: reduce)').matches) {
+        document.getElementById('avatar-round-hint').textContent = '아바타를 고를 학생을 뽑고 있어요…';
+        grid.innerHTML = selected.map((_, i) => '<div aria-hidden="true" class="avatar-mystery-card" style="--slot:' + i + '">?</div>').join('');
+        avatarRevealTimer = setTimeout(() => {
+            avatarRevealTimer = null;
+            renderAvatarRound();
+            [...grid.children].forEach((card,i) => card.animate(
+                [{opacity:0, transform:'translateY(12px)'}, {opacity:1, transform:'none'}],
+                {duration:280, delay:i * 65, fill:'backwards'}
+            ));
+        }, 1400);
+    } else {
+        renderAvatarRound();
+    }
 };
 window.closeAvatarRound = function() {
+    clearTimeout(avatarRevealTimer);
+    avatarRevealTimer = null;
     avatarRound = null;
     document.getElementById('avatar-round').style.display = 'none';
 };
 function renderAvatarRound() {
     if (!avatarRound) return;
     if (avatarRound.className !== currentClass) return window.closeAvatarRound();
+    if (avatarRevealTimer !== null) return;
     const students = avatarRound.numbers.map(no => classData[currentClass]?.find(s => s.no === no)).filter(Boolean);
+    document.getElementById('avatar-round-hint').textContent = students.length ? '자기 아바타를 눌러 원하는 모습으로 바꿔주세요.' : '';
     document.getElementById('avatar-round-students').innerHTML = students.length ? students.map(student => {
         const status = student.avatarSelfChosen ? '선택 완료' : !student.attendance ? '불참' : '';
         return `<button type="button" class="avatar-round-card" ${status ? 'disabled' : ''} onclick="window.openRewardAvatar(${Number(student.no)})">

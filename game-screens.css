@@ -178,3 +178,17 @@ html[data-console=compact] .picker-student img { display:none; }
 .avatar-round-card:disabled { background:#edf2f7; color:#475569; }
 
 #header-actions:has(#gaga-header-tabs.hidden) .header-avatar-round { display:none; }
+
+.avatar-mystery-card {
+    display:grid; place-items:center; min-height:clamp(130px,17vw,230px);
+    border:3px solid #a7f3d0; border-radius:18px; color:white;
+    background:repeating-linear-gradient(135deg,#115e59 0 14px,#0f6864 14px 28px);
+    box-shadow:inset 0 0 0 5px #134e4a,0 5px 12px #164e6324;
+    font-size:clamp(3rem,6vw,6rem); font-weight:900;
+    animation:avatar-card-shuffle .58s ease-in-out infinite alternate;
+    animation-delay:calc(var(--slot) * -90ms);
+}
+@keyframes avatar-card-shuffle {
+    from { transform:perspective(500px) rotateY(-18deg) translateY(3px); }
+    to { transform:perspective(500px) rotateY(18deg) translateY(-3px); }
+}
