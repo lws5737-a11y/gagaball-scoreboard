@@ -30,13 +30,14 @@ test('team overview contains all teams without roulette or king selection',()=>{
 test('active match shows only its two teams and their own mission and king controls',()=>{
     const {ctx,node}=setup(0);ctx.window.renderGagaTeamView();
     const html=node('gaga-team-matchups').innerHTML;
-    assert.ok(html.indexOf('미션 룰렛</button>') < html.indexOf('⏱️ 타이머</button>'));
-    assert.ok(html.indexOf('심판9</strong>') < html.indexOf('>VS</div>'));
-    assert.match(html,/match-referee-avatar/);
+    const heading=node('team-game-toolbar').innerHTML;
+    assert.match(heading,/심판9<\/strong>[\s\S]*1팀 vs 2팀[\s\S]*타이머/);
+    assert.doesNotMatch(heading,/matchup-mission-button/);
     assert.match(html,/학생1/);assert.match(html,/학생2/);assert.doesNotMatch(html,/학생3|학생4/);
-    assert.match(html,/king-select-button/);assert.match(html,/team-roulette-0/);assert.match(html,/왕을 잡아라/);
+    assert.match(html,/king-select-button/);assert.match(html,/왕을 잡아라/);
     ctx.window.toggleTeamKing(3,3);assert.equal(ctx.currentGagaTeams[2].members[0].isKing,true);
     ctx.currentTeamMatchIndex=1;ctx.window.renderGagaTeamView();
+    assert.match(node('team-game-toolbar').innerHTML,/team-roulette-2/);
     assert.match(node('gaga-team-matchups').innerHTML,/학생3/);assert.doesNotMatch(node('gaga-team-matchups').innerHTML,/王|왕을 잡아라|학생1/);
 });
 test('starting a match clamps the index and clears champions timer context',()=>{
@@ -77,7 +78,7 @@ test('unassigned match referee is displayed with PE teacher avatar',()=>{
     const {ctx,node}=setup(0);
     ctx.refereeRotation.teams={};
     ctx.window.renderGagaTeamView();
-    assert.match(node('gaga-team-matchups').innerHTML,/pe-teacher\.webp.*체육쌤/);
+    assert.match(node('team-game-toolbar').innerHTML,/pe-teacher\.webp.*체육쌤/);
     assert.doesNotMatch(node('gaga-team-matchups').innerHTML,/배정 가능한 심판 없음/);
 });
 

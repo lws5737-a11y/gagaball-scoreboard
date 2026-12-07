@@ -145,3 +145,14 @@ html[data-console=compact] .picker-student img { display:none; }
 }
 
 .referee-order { grid-column: 1 / -1; font-size: .8em; line-height: 1.35; }
+
+.match-heading { display:grid; grid-template-columns:minmax(0,1fr) auto minmax(0,1fr); align-items:center; gap:clamp(.35rem,1vw,1rem); }
+.match-heading > .match-referees, .match-heading > #individual-match-referees { justify-self:end; max-width:100%; }
+.match-heading > .draw-game-actions { justify-self:start; }
+.team-match-heading { flex-basis:100%; }
+@media(max-width:600px) {
+    .match-heading > .draw-game-actions { flex-direction:column; gap:.25rem; }
+    .match-heading .match-referee-avatar { width:36px; height:36px; }
+    .match-heading > #individual-match-referees { display:flex; }
+    .match-heading .game-action { padding:.4rem; }
+}
