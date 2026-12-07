@@ -4,7 +4,7 @@ import { doc, getDoc, runTransaction, onSnapshot } from "https://www.gstatic.com
 import { mergeSchoolState, validateBackup, timerPosition } from './state-sync.js';
 import { mountConsole } from './console.js';
 import { mountGameScreens } from './game-screens.js';
-import { assignUniqueClassAvatars, avatarPaths, buildRankingPages, escapeHTML, getCountdownState, getRefereeQueue, rotateMatchReferee, getMatchReferees, getIndividualRefereeLimit, getRankingGridLayout, getRefereeEligibleTeams, getTeamRefereePlan, isWantedMission, limitSelectedReferees, mergeStudent, normalizeClassName, sortParticipants, toggleTeamKingSelection, validateMissions } from './app-utils.js';
+import { assignUniqueClassAvatars, pickAvatarStudents, confirmStudentAvatar, avatarPaths, buildRankingPages, escapeHTML, getCountdownState, getRefereeQueue, rotateMatchReferee, getMatchReferees, getIndividualRefereeLimit, getRankingGridLayout, getRefereeEligibleTeams, getTeamRefereePlan, isWantedMission, limitSelectedReferees, mergeStudent, normalizeClassName, sortParticipants, toggleTeamKingSelection, validateMissions } from './app-utils.js';
 
 // ==========================================
 // 1. 오디오 통합 관리 (MP3 + Web Audio API)
@@ -413,6 +413,7 @@ function matchRefereeMarkup(no, players) {
         (order ? '<small class="referee-order">다음 순서 · ' + order + '</small>' : '');
 }
 function refreshSchoolViews() {
+    renderAvatarRound();
     showClassInputDate();
     renderIndividualReferees();
     if (currentClass && !classData[currentClass]) { currentClass = ''; window.openClassSelection(); }
@@ -720,6 +721,7 @@ window.selectClass = function(className) {
     window.closeGagaDrawModal();
     window.closeRouletteModal(true);
     document.getElementById('gagaDrawResultGrid').replaceChildren();
+    if (avatarRound) { window.closeAvatarSelectModal(); window.closeAvatarRound(); }
     currentClass = className;
     showClassInputDate();
     refereeRotation = { lastNo: null, individual: null, teams: {} };
@@ -2187,15 +2189,83 @@ window.selectStamp = function(path) {
 // ==========================================
 // 7. 아바타 모달 로직
 // ==========================================
+let avatarRound = null;
+let rewardPicker = false;
+let rewardSaving = false;
+
+window.openAvatarRound = function() {
+    if (!currentClass || window.gagaReadOnly) return;
+    const selected = pickAvatarStudents(classData[currentClass] || []);
+    avatarRound = { className: currentClass, numbers: selected.map(s => s.no) };
+    document.getElementById('avatar-round').style.display = 'flex';
+    renderAvatarRound();
+};
+window.closeAvatarRound = function() {
+    avatarRound = null;
+    document.getElementById('avatar-round').style.display = 'none';
+};
+function renderAvatarRound() {
+    if (!avatarRound) return;
+    if (avatarRound.className !== currentClass) return window.closeAvatarRound();
+    const students = avatarRound.numbers.map(no => classData[currentClass]?.find(s => s.no === no)).filter(Boolean);
+    document.getElementById('avatar-round-students').innerHTML = students.length ? students.map(student => {
+        const status = student.avatarSelfChosen ? '선택 완료' : !student.attendance ? '불참' : '';
+        return `<button type="button" class="avatar-round-card" ${status ? 'disabled' : ''} onclick="window.openRewardAvatar(${Number(student.no)})">
+            <img src="${escapeHTML(window.generateCuteAvatar(student))}" alt=""><strong>${escapeHTML(student.name)}</strong>
+            <span>${Number(student.score) || 0}점${status ? ' · ' + status : ''}</span></button>`;
+    }).join('') : '<p>아바타를 고를 참석 학생이 없습니다.</p>';
+}
+window.openRewardAvatar = function(no) {
+    if (rewardSaving || avatarRound?.className !== currentClass || !avatarRound.numbers.includes(no)) return;
+    const student = classData[currentClass]?.find(s => s.no === no);
+    if (!student?.attendance || student.avatarSelfChosen) return;
+    window.openAvatarSelectModal(no, true);
+};
+
+async function saveRewardAvatar(student, path) {
+    const round = avatarRound;
+    if (rewardSaving || !round || round.className !== currentClass || !round.numbers.includes(student.no) || window.gagaReadOnly) return;
+    if (!userId || saveRequested || saveInFlight) return alert('학급 데이터가 저장된 뒤 다시 선택해주세요.');
+    rewardSaving = true;
+    const grid = document.getElementById('avatar-grid-container');
+    grid.inert = true;
+    try {
+        const ref = schoolRef();
+        await runTransaction(db, async transaction => {
+            const snapshot = await transaction.get(ref);
+            const school = snapshot.data();
+            const roster = school?.data?.[round.className] || [];
+            confirmStudentAvatar(roster, student.no, path);
+            transaction.update(ref, {
+                data: school.data,
+                classInputDates: { ...school.classInputDates, [round.className]: Math.max(Date.now(), school.classInputDates?.[round.className] || 0) }
+            });
+        });
+        if (round === avatarRound && currentClass === round.className) {
+            const local = classData[currentClass]?.find(s => s.no === student.no);
+            if (local) { local.customAvatar = path; local.avatarSelfChosen = true; }
+            window.closeAvatarSelectModal();
+            refreshSchoolViews();
+        }
+    } catch (error) {
+        alert('아바타 선택을 저장하지 못했습니다. ' + error.message);
+        if (rewardPicker) window.renderAvatarGrid();
+    } finally {
+        rewardSaving = false;
+        grid.inert = false;
+    }
+}
+
 let currentAvatarStudentNo = null;
-window.openAvatarSelectModal = function(studentNo) {
+window.openAvatarSelectModal = function(studentNo, selfChoice = false) {
+    rewardPicker = selfChoice;
     currentAvatarStudentNo = studentNo;
     const student = classData[currentClass].find(s => s.no == studentNo);
     if(!student) return;
     document.getElementById('avatarSelectModal').style.display = 'flex';
     window.renderAvatarGrid();
 };
-window.closeAvatarSelectModal = function() { document.getElementById('avatarSelectModal').style.display = 'none'; currentAvatarStudentNo = null; };
+window.closeAvatarSelectModal = function() { document.getElementById('avatarSelectModal').style.display = 'none'; currentAvatarStudentNo = null; rewardPicker = false; };
 window.renderAvatarGrid = function() {
     const students = classData[currentClass] || [];
     const student = students.find(item => item.no == currentAvatarStudentNo);
@@ -2229,6 +2299,7 @@ window.selectAvatar = function(path) {
     const student = students.find(s => s.no == currentAvatarStudentNo);
     if (!student || !avatarPaths(student.gender).includes(path)) return;
     if (students.some(item => item !== student && item.customAvatar === path)) return alert('같은 학급에서 이미 사용 중인 아바타입니다.');
+    if (rewardPicker) return saveRewardAvatar(student, path);
     student.customAvatar = path;
     saveData();
     window.renderGagaball();

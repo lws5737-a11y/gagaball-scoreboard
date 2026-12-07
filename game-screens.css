@@ -167,3 +167,14 @@ html[data-console=compact] .picker-student img { display:none; }
     .match-heading > #individual-match-referees { display:flex; }
     .match-heading .game-action { padding:.4rem; }
 }
+#header-actions:has(#gaga-header-tabs.hidden) .header-mission-editor { display:none; }
+
+.avatar-round-panel { width:min(96vw,1200px); max-width:1200px; max-height:90dvh; overflow:auto; }
+.avatar-round-panel > p { margin:.7rem 0 1rem; }
+#avatar-round-students { display:grid; grid-template-columns:repeat(auto-fit,minmax(min(150px,100%),1fr)); gap:1rem; }
+.avatar-round-card { display:grid; justify-items:center; gap:.5rem; padding:1rem; border:2px solid #99c9cc; border-radius:18px; background:#f0fdfa; color:#164e63; }
+.avatar-round-card img { width:clamp(78px,10vw,155px); aspect-ratio:1; border-radius:50%; }
+.avatar-round-card strong { font-size:clamp(1.4rem,2.3vw,2.2rem); overflow-wrap:anywhere; }
+.avatar-round-card:disabled { background:#edf2f7; color:#475569; }
+
+#header-actions:has(#gaga-header-tabs.hidden) .header-avatar-round { display:none; }

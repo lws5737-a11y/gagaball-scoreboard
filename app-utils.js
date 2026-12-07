@@ -85,6 +85,29 @@ export function getRankingGridLayout(viewportWidth, availableHeight, remainingCo
     return { columns, rows, pageSize: columns * rows, height };
 }
 
+export function pickAvatarStudents(students, random = Math.random) {
+    const eligible = students.filter(s => s.attendance && !s.avatarSelfChosen)
+        .sort((a, b) => (b.score || 0) - (a.score || 0) || a.no - b.no);
+    if (eligible.length <= 5) return eligible;
+    const cutoff = Number(eligible[4].score || 0);
+    const higher = eligible.filter(s => Number(s.score || 0) > cutoff);
+    const tied = eligible.filter(s => Number(s.score || 0) === cutoff);
+    while (higher.length < 5) {
+        higher.push(tied.splice(Math.floor(random() * tied.length), 1)[0]);
+    }
+    return higher;
+}
+
+export function confirmStudentAvatar(roster, no, path) {
+    const student = roster.find(s => s.no === no);
+    if (!student?.attendance || student.avatarSelfChosen) throw new Error('현재 선택할 수 없는 학생입니다.');
+    if (!avatarPaths(student.gender).includes(path) || roster.some(s => s !== student && s.customAvatar === path)) {
+        throw new Error('다른 아바타를 선택해주세요.');
+    }
+    student.customAvatar = path;
+    student.avatarSelfChosen = true;
+}
+
 export function avatarPaths(gender) {
     const prefix = gender === '남' ? 'boy' : gender === '여' ? 'girl' : null;
     return prefix ? Array.from({ length: 100 }, (_, index) =>
