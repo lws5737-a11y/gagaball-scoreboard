@@ -143,3 +143,5 @@ html[data-console=compact] .picker-student img { display:none; }
     #gagaDrawResultGrid .draw-result-card.wanted-active { animation:none; box-shadow:inset 0 0 24px 6px #ef444466; }
     #gagaDrawResultGrid .wanted-active .wanted-mark { animation:none; }
 }
+
+.referee-order { grid-column: 1 / -1; font-size: .8em; line-height: 1.35; }

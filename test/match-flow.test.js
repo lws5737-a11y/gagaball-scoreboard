@@ -17,7 +17,7 @@ test('class picker, participant actions, and roulette timer controls are wired i
     assert.match(script, /getIndividualRefereeLimit\(classData\[currentClass\]\)/);
     assert.match(script, /limitSelectedReferees\(picked, available\.slice\(actualDrawCount\), refereeLimit\)/);
     assert.match(script, /getRefereeEligibleTeams\(teams\)/);
-    assert.match(script, /getTeamRefereePlan\(available, numTeams\)/);
+    assert.match(script, /getTeamRefereePlan\(available, numTeams, refereeRotation\)/);
     assert.match(html, /id="team-referee-status"/);
     assert.match(script, /2팀전 예외: 모든 심판이 출전/);
     assert.doesNotMatch(html, /champions-fab-container/);

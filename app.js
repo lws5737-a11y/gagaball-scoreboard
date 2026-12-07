@@ -4,7 +4,7 @@ import { doc, getDoc, runTransaction, onSnapshot } from "https://www.gstatic.com
 import { mergeSchoolState, validateBackup, timerPosition } from './state-sync.js';
 import { mountConsole } from './console.js';
 import { mountGameScreens } from './game-screens.js';
-import { assignUniqueClassAvatars, avatarPaths, buildRankingPages, escapeHTML, getCountdownState, rotateMatchReferee, getMatchReferees, getIndividualRefereeLimit, getRankingGridLayout, getRefereeEligibleTeams, getTeamRefereePlan, isWantedMission, limitSelectedReferees, mergeStudent, normalizeClassName, sortParticipants, toggleTeamKingSelection, validateMissions } from './app-utils.js';
+import { assignUniqueClassAvatars, avatarPaths, buildRankingPages, escapeHTML, getCountdownState, getRefereeQueue, rotateMatchReferee, getMatchReferees, getIndividualRefereeLimit, getRankingGridLayout, getRefereeEligibleTeams, getTeamRefereePlan, isWantedMission, limitSelectedReferees, mergeStudent, normalizeClassName, sortParticipants, toggleTeamKingSelection, validateMissions } from './app-utils.js';
 
 // ==========================================
 // 1. 오디오 통합 관리 (MP3 + Web Audio API)
@@ -397,14 +397,20 @@ function renderIndividualReferees() {
     label.innerHTML = matchRefereeMarkup(refereeRotation.individual, players);
 }
 function assignMatchReferee(players) {
-    const result = rotateMatchReferee(classData[currentClass] || [], players, refereeRotation.lastNo);
+    const result = rotateMatchReferee(classData[currentClass] || [], players, refereeRotation);
+    refereeRotation.queue = result.queue;
     refereeRotation.lastNo = result.lastNo;
     return result.refereeNo;
 }
 function matchRefereeMarkup(no, players) {
     const referee = getMatchReferees(classData[currentClass] || [], players).find(s => Number(s.no) === no);
-    if (!referee) return '<span>⚖️ 경기 심판<br><strong aria-label="배정 심판 없음">X</strong></span>';
-    return '<span class="match-referee-title">⚖️ 경기 심판</span><img class="match-referee-avatar" src="' + escapeHTML(window.generateCuteAvatar(referee)) + '" alt="' + escapeHTML(referee.name) + ' 심판 아바타"><strong>' + escapeHTML(referee.name) + '</strong>';
+    const roster = classData[currentClass] || [];
+    const name = referee ? escapeHTML(referee.name) : '체육쌤';
+    const avatar = referee ? escapeHTML(window.generateCuteAvatar(referee)) : 'images/pe-teacher.webp';
+    const order = getRefereeQueue(roster, refereeRotation).map(no => roster.find(s => Number(s.no) === no))
+        .filter(s => s.attendance).map(s => escapeHTML(s.name)).join(' → ');
+    return '<span class="match-referee-title">⚖️ 경기 심판</span><img class="match-referee-avatar" src="' + avatar + '" alt=""><strong>' + name + '</strong>' +
+        (order ? '<small class="referee-order">다음 순서 · ' + order + '</small>' : '');
 }
 function refreshSchoolViews() {
     showClassInputDate();
@@ -1615,6 +1621,10 @@ window.startTeamMatch = function(index = 0) {
     window.closeGagaDrawModal();
     currentDrawIsChampions = false;
     currentTeamMatchIndex = Math.max(0, Math.min(count - 1, Number(index) || 0));
+    if (!Object.hasOwn(refereeRotation.teams, currentTeamMatchIndex)) {
+        const players = currentGagaTeams.slice(currentTeamMatchIndex * 2, currentTeamMatchIndex * 2 + 2).flatMap(team => team.members);
+        refereeRotation.teams[currentTeamMatchIndex] = assignMatchReferee(players);
+    }
     window.switchGagaTab('team');
     document.getElementById('gaga-view-team').scrollIntoView({ block: 'start' });
     persistMatch();
@@ -1648,7 +1658,7 @@ window.triggerGagaTeams = function() {
     if(!currentClass) return;
     const numTeams = parseInt(document.getElementById('gaga-team-count').value, 10);
     let available = classData[currentClass].filter(s => s.attendance);
-    const refereePlan = getTeamRefereePlan(available, numTeams);
+    const refereePlan = getTeamRefereePlan(available, numTeams, refereeRotation);
     if(refereePlan.participants.length < numTeams) return alert("심판 대기 학생을 제외하면 팀마다 한 명씩 배정할 수 없습니다. 참가 학생을 늘리거나 팀 수를 줄여주세요.");
 
     showEventReveal('team');
@@ -1660,7 +1670,7 @@ window.triggerGagaTeams = function() {
 }
 
 window.executeGagaTeams = function(numTeams, available) {
-    const refereePlan = getTeamRefereePlan(available, numTeams);
+    const refereePlan = getTeamRefereePlan(available, numTeams, refereeRotation);
     if(refereePlan.participants.length < numTeams) return alert("심판 대기 학생을 제외하면 팀마다 한 명씩 배정할 수 없습니다.");
     window.closeGagaTimer(false);
     window.closeGagaDrawModal();
@@ -1709,9 +1719,6 @@ window.executeGagaTeams = function(numTeams, available) {
     teams.forEach(t => { t.members = t.members.map(m => ({ ...m, isKing: false })); t.score = 0; });
 
     refereeRotation.teams = {};
-    for (let i = 0; i + 1 < teams.length; i += 2) {
-        refereeRotation.teams[i / 2] = assignMatchReferee([...teams[i].members, ...teams[i + 1].members]);
-    }
     currentGagaTeams = teams;
     currentTeamMatchIndex = -1;
     currentDrawIsChampions = false;
@@ -2482,13 +2489,15 @@ function restoreMatch(state, pause = false) {
         if (currentClass !== state.className) window.selectClass(state.className);
         refereeRotation = structuredClone(state.refereeRotation || { lastNo: null, individual: null, teams: {} });
         currentGagaTeams = structuredClone(state.teams || []);
+        currentTeamMatchIndex = Number.isInteger(state.teamIndex) && state.teamIndex >= 0 && state.teamIndex < Math.ceil(currentGagaTeams.length / 2) ? state.teamIndex : -1;
         if (!state.refereeRotation) {
-            refereeRotation.individual = assignMatchReferee((state.players || []).map(no => ({ no })));
-            for (let i = 0; i + 1 < currentGagaTeams.length; i += 2) {
-                refereeRotation.teams[i / 2] = assignMatchReferee([...currentGagaTeams[i].members, ...currentGagaTeams[i + 1].members]);
+            if (currentTeamMatchIndex >= 0) {
+                const players = currentGagaTeams.slice(currentTeamMatchIndex * 2, currentTeamMatchIndex * 2 + 2).flatMap(team => team.members);
+                refereeRotation.teams[currentTeamMatchIndex] = assignMatchReferee(players);
+            } else if (state.players?.length) {
+                refereeRotation.individual = assignMatchReferee(state.players.map(no => ({ no })));
             }
         }
-        currentTeamMatchIndex = Number.isInteger(state.teamIndex) && state.teamIndex >= 0 && state.teamIndex < Math.ceil(currentGagaTeams.length / 2) ? state.teamIndex : -1;
         currentGagaStandbyReferees = state.standby || [];
         currentGagaRefereeWarning = !!state.refereeWarning;
         individualMissionResult = state.individualMission || null; teamMissionResults = state.teamMissions || {};

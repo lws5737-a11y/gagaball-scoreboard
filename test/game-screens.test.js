@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import vm from 'node:vm';
 import { readFile } from 'node:fs/promises';
 import { nextTeamScroll } from '../game-screens.js';
-import { escapeHTML, toggleTeamKingSelection, getMatchReferees } from '../app-utils.js';
+import { escapeHTML, toggleTeamKingSelection, getMatchReferees, getRefereeQueue } from '../app-utils.js';
 
 const source = await readFile(new URL('../app.js', import.meta.url), 'utf8');
 const section = (start, end) => source.slice(source.indexOf(start), source.indexOf(end, source.indexOf(start)));
@@ -12,7 +12,7 @@ function setup(index = -1) {
     const node = id => { if (!nodes.has(id)) nodes.set(id, { innerHTML:'', classList:{toggle(){},add(){}}, scrollIntoView(){} }); return nodes.get(id); };
     const ctx = vm.createContext({ currentTeamMatchIndex:index, currentGagaTeams:Array.from({length:4},(_,i)=>({id:i+1,members:[{no:i+1,name:`학생${i+1}`,gender:'남',score:3,isKing:true}]})),
         currentGagaStandbyReferees:[],currentGagaRefereeWarning:false,teamMissionResults:{'team-roulette-0':{text:'왕을 잡아라'}},
-        escapeHTML, fallbackSVG:'', missionMarkup:r=>r.text, toggleTeamKingSelection, getMatchReferees,
+        escapeHTML, fallbackSVG:'', missionMarkup:r=>r.text, toggleTeamKingSelection, getMatchReferees, getRefereeQueue,
         currentClass:'A', classData:{A:[{no:9,name:'심판9',attendance:true,isReferee:true}]}, refereeRotation:{teams:{0:9,1:9}},
         document:{getElementById:node}, window:{generateCuteAvatar:()=>'',playCoinSound(){},playBumpSound(){},fireConfetti(){}},
         isSpinning:false,rouletteAutoCloseTimer:null,currentDrawIsChampions:true,persistMatch(){},syncBackgroundMusic(){} });
@@ -43,7 +43,11 @@ test('starting a match clamps the index and clears champions timer context',()=>
     const {ctx}=setup();
     Object.assign(ctx.window,{closeGagaTimer(){},closeGagaDrawModal(){},switchGagaTab(){}});
     vm.runInContext(section('window.startTeamMatch = function','window.showTeamOverview = function'),ctx);
-    ctx.window.startTeamMatch(99);assert.equal(ctx.currentTeamMatchIndex,1);assert.equal(ctx.currentDrawIsChampions,false);
+    ctx.refereeRotation.teams={};
+    let assignments=0;
+    ctx.assignMatchReferee=()=>{assignments++;return null;};
+    ctx.window.startTeamMatch(99);ctx.window.startTeamMatch(99);
+    assert.equal(assignments,1);assert.equal(ctx.currentTeamMatchIndex,1);assert.equal(ctx.currentDrawIsChampions,false);
     ctx.isSpinning=true;ctx.window.startTeamMatch(0);assert.equal(ctx.currentTeamMatchIndex,1);
 });
 test('automatic team scrolling reverses at both ends and limits background-tab jumps',()=>{
@@ -69,11 +73,11 @@ test('team reset clears match state without changing student scores or referee a
     assert.equal(JSON.stringify(ctx.classData),roster);
 });
 
-test('unassigned match referee is displayed as X',()=>{
+test('unassigned match referee is displayed with PE teacher avatar',()=>{
     const {ctx,node}=setup(0);
     ctx.refereeRotation.teams={};
     ctx.window.renderGagaTeamView();
-    assert.match(node('gaga-team-matchups').innerHTML,/aria-label="배정 심판 없음">X<\/strong>/);
+    assert.match(node('gaga-team-matchups').innerHTML,/pe-teacher\.webp.*체육쌤/);
     assert.doesNotMatch(node('gaga-team-matchups').innerHTML,/배정 가능한 심판 없음/);
 });
 

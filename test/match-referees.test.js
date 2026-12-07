@@ -16,14 +16,22 @@ test('every matchup retains an available referee for 2, 4, 6 and 8 teams',()=>{
   for(let i=0;i<count;i+=2)assert.ok(getMatchReferees(roster,[...teams[i].members,...teams[i+1].members]).length>0);
  }
 });
-test('rotation assigns one referee, skips players, wraps and survives serialization',()=>{
- const roster=[1,2,3].map(no=>({no,attendance:true,isReferee:true}));
- let result=rotateMatchReferee(roster,[]);
- assert.equal(result.refereeNo,1);
- result=rotateMatchReferee(roster,[{no:2}],JSON.parse(JSON.stringify(result)).lastNo);
- assert.equal(result.refereeNo,3);
- result=rotateMatchReferee(roster,[],result.lastNo);assert.equal(result.refereeNo,1);
- const none=rotateMatchReferee(roster,roster,result.lastNo);
- assert.equal(none.refereeNo,null);assert.equal(none.lastNo,1);
- assert.equal(rotateMatchReferee(roster.filter(s=>s.no!==1),[],1).refereeNo,2);
+test('skipped players retain priority across matches and teacher fallback preserves the queue',()=>{
+ const roster=[1,2,3,4].map(no=>({no,attendance:true,isReferee:true}));
+ let rotation=rotateMatchReferee(roster,[{no:1}]);
+ assert.equal(rotation.refereeNo,2);
+ rotation=rotateMatchReferee(roster,roster,JSON.parse(JSON.stringify(rotation)));
+ assert.equal(rotation.refereeNo,null);
+ for(const expected of [1,3,4,2]){
+   rotation=rotateMatchReferee(roster,[],rotation);
+   assert.equal(rotation.refereeNo,expected);
+ }
+ assert.equal(rotateMatchReferee(roster,[],{lastNo:2}).refereeNo,3);
+});
+
+test('a two-team redraw reserves the next waiting referee',()=>{
+ const students=[1,2,3,4].map(no=>({no,isReferee:true,attendance:true}));
+ const plan=getTeamRefereePlan(students,2,{queue:[3,1,2,4]});
+ assert.deepEqual(plan.standbyReferees.map(s=>s.no),[3]);
+ assert.deepEqual(plan.participants.map(s=>s.no),[1,2,4]);
 });

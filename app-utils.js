@@ -182,12 +182,14 @@ export function getIndividualRefereeLimit(students) {
     return Math.max(0, activeReferees - 1);
 }
 
-export function getTeamRefereePlan(students, numTeams) {
+export function getTeamRefereePlan(students, numTeams, rotation = {}) {
     const referees = students.filter(student => student.isReferee);
     // A two-team match has no other matchup to supply a referee.
-    const standbyReferees = referees.length && (numTeams === 2 || referees.length === 1) ? [referees[0]] : [];
+    const first = getRefereeQueue(students, rotation)[0];
+    const standbyReferees = referees.length && (numTeams === 2 || referees.length === 1)
+        ? [referees.find(s => Number(s.no) === first)] : [];
     return {
-        participants: standbyReferees.length ? students.filter(student => student !== referees[0]) : [...students],
+        participants: standbyReferees.length ? students.filter(student => student !== standbyReferees[0]) : [...students],
         standbyReferees,
         warnAllRefereesPlaying: false
     };
@@ -199,11 +201,26 @@ export function getMatchReferees(students, players) {
         .sort((a, b) => a.no - b.no);
 }
 
-// Start after the last assigned number; skip players without consuming extra turns.
-export function rotateMatchReferee(students, players, lastNo = null) {
-    const eligible = getMatchReferees(students, players);
-    const referee = eligible.find(s => lastNo === null || Number(s.no) > Number(lastNo)) || eligible[0];
-    return { refereeNo: referee ? Number(referee.no) : null, lastNo: referee ? Number(referee.no) : lastNo };
+// A student who cannot officiate retains their place. Only the assigned referee moves.
+export function getRefereeQueue(students, rotation = {}) {
+    const appointed = students.filter(s => s.isReferee).map(s => Number(s.no)).sort((a,b) => a-b);
+    if (!Array.isArray(rotation.queue)) {
+        const after = appointed.findIndex(no => rotation.lastNo == null || no > rotation.lastNo);
+        return after < 1 ? appointed : [...appointed.slice(after), ...appointed.slice(0, after)];
+    }
+    const retained = rotation.queue.filter(no => appointed.includes(no));
+    return [...retained, ...appointed.filter(no => !retained.includes(no))];
+}
+
+export function rotateMatchReferee(students, players, rotation = {}) {
+    const queue = getRefereeQueue(students, rotation);
+    const eligible = new Set(getMatchReferees(students, players).map(s => Number(s.no)));
+    const refereeNo = queue.find(no => eligible.has(no)) ?? null;
+    return {
+        refereeNo,
+        queue: refereeNo === null ? queue : [...queue.filter(no => no !== refereeNo), refereeNo],
+        lastNo: refereeNo ?? rotation.lastNo ?? null
+    };
 }
 
 export function toggleTeamKingSelection(members, memberNo) {

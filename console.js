@@ -1,5 +1,5 @@
 import { onSnapshot, runTransaction } from 'https://www.gstatic.com/firebasejs/11.6.1/firebase-firestore.js';
-import { escapeHTML as h, getCountdownState } from './app-utils.js';
+import { escapeHTML as h, getCountdownState, getRefereeQueue, getMatchReferees } from './app-utils.js';
 import { timerPosition, roomConnectionStatus, pruneTVRooms } from './state-sync.js';
 
 export function mountConsole(api) {
@@ -104,8 +104,14 @@ export function mountConsole(api) {
           const players = state.match.players.map(no=>students.find(s=>s.no===no)).filter(Boolean);
           const teamGame = state.match.view === 'team';
           const playingTeams = state.match.teams.slice(Math.max(0,focusedMatch)*2, Math.max(0,focusedMatch)*2+2);
+          const rotation = state.match.refereeRotation || {};
+          const assigned = teamGame ? rotation.teams?.[focusedMatch] : rotation.individual;
+          const eligible = getMatchReferees(students, teamGame ? playingTeams.flatMap(t => t.members) : players);
+          const referee = eligible.find(s => Number(s.no) === assigned);
+          const order = getRefereeQueue(students, rotation).map(no => students.find(s => Number(s.no) === no)).filter(s => s.attendance).map(s => h(s.name)).join(' → ');
+          const refereeLabel = '<p>⚖️ 경기 심판 · ' + (referee ? h(referee.name) : '체육쌤') + '</p>' + (order ? '<small>다음 순서 · ' + order + '</small>' : '');
           const mission = state.match.view === 'team' ? state.match.teamMissions[`team-roulette-${focusedMatch * 2}`] || state.match.teamMissions.global : state.match.individualMission;
-          html = `<h2>${state.match.champions?'왕중왕전':teamGame?playingTeams.map(t=>`${t.id}팀`).join(' vs '):'개인전 진행'}</h2><div class="console-timer"><span id="console-timer-state">준비</span><strong id="console-timer-number">—</strong><div>${button('60초','openGagaTimer',[60])}${button('100초','openGagaTimer',[100])}</div><div>${button('정지 / 계속','toggleGagaTimerPause')}${button('재시작','restartGagaTimer')}${button('종료','closeGagaTimer')}</div></div>
+          html = `<h2>${state.match.champions?'왕중왕전':teamGame?playingTeams.map(t=>`${t.id}팀`).join(' vs '):'개인전 진행'}</h2>${refereeLabel}<div class="console-timer"><span id="console-timer-state">준비</span><strong id="console-timer-number">—</strong><div>${button('60초','openGagaTimer',[60])}${button('100초','openGagaTimer',[100])}</div><div>${button('정지 / 계속','toggleGagaTimerPause')}${button('재시작','restartGagaTimer')}${button('종료','closeGagaTimer')}</div></div>
           <label class="console-volume">${mode === 'remote' ? 'TV 음량' : '음량'} <input id="console-volume" type="range" min="0" max="100" value="${Math.round(state.match.volume*100)}"></label>
           ${button(`${mode === 'remote' ? 'TV ' : ''}${state.match.muted ? '음소거 해제' : '음소거'}`, 'toggleGlobalMute', [], `aria-pressed="${!!state.match.muted}"`)}
           ${button('미션 추첨','mission',[],state.busy?'disabled':'')}${state.busy?'<p>미션 추첨 중…</p>':''}${mission?`<aside class="console-mission"><b>${h(mission.text)}</b><p>${h(mission.desc)}</p></aside>`:''}
