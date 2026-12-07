@@ -149,7 +149,18 @@ html[data-console=compact] .picker-student img { display:none; }
 .match-heading { display:grid; grid-template-columns:minmax(0,1fr) auto minmax(0,1fr); align-items:center; gap:clamp(.35rem,1vw,1rem); }
 .match-heading > .match-referees, .match-heading > #individual-match-referees { justify-self:end; max-width:100%; }
 .match-heading > .draw-game-actions { justify-self:start; }
-.team-match-heading { flex-basis:100%; }
+#gaga-draw-mission-result { grid-column:1 / -1; }
+#gagaDrawModal:not(.champions-arena) .match-heading:has(#gaga-draw-mission-result:not(.hidden)) {
+    grid-template-columns:minmax(0,1fr) auto auto minmax(0,1fr);
+}
+#gagaDrawModal:not(.champions-arena) #gaga-draw-mission-result { grid-column:4; margin:0; justify-self:start; overflow-wrap:anywhere; }
+.team-vs-actions { display:flex; flex-wrap:wrap; justify-content:center; gap:.5rem; }
+#team-global-mission-result { max-width:70rem; padding:.7rem 1rem; }
+@media(max-width:650px) {
+    #gagaDrawModal:not(.champions-arena) .match-heading:has(#gaga-draw-mission-result:not(.hidden)) { grid-template-columns:auto minmax(0,1fr); }
+    #gagaDrawModal:not(.champions-arena) #gaga-draw-mission-result { grid-column:2; }
+    .match-heading:has(#gaga-draw-mission-result:not(.hidden)) > .draw-game-actions { justify-self:end; }
+}
 @media(max-width:600px) {
     .match-heading > .draw-game-actions { flex-direction:column; gap:.25rem; }
     .match-heading .match-referee-avatar { width:36px; height:36px; }

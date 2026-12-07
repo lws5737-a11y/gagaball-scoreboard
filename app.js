@@ -1760,12 +1760,12 @@ window.renderGagaTeamView = function() {
     document.getElementById('team-start-button').disabled = currentGagaTeams.length < 2;
     const toolbar = document.getElementById('team-game-toolbar');
     toolbar.classList.toggle('hidden', !playing);
-    toolbar.innerHTML = playing ? `<button class="game-action secondary-action" onclick="window.showTeamOverview()">전체 편성 보기</button>
+    toolbar.innerHTML = playing ? `<strong>${currentGagaTeams[currentTeamMatchIndex * 2].id}팀 vs ${currentGagaTeams[currentTeamMatchIndex * 2 + 1]?.id || '대기'}팀</strong><button class="game-action secondary-action" onclick="window.showTeamOverview()">전체 편성 보기</button>
         <button class="game-action secondary-action" ${currentTeamMatchIndex === 0 ? 'disabled' : ''} onclick="window.startTeamMatch(${currentTeamMatchIndex - 1})">◀ 이전 경기</button>
         <button class="game-action secondary-action" ${currentTeamMatchIndex >= Math.ceil(currentGagaTeams.length / 2) - 1 ? 'disabled' : ''} onclick="window.startTeamMatch(${currentTeamMatchIndex + 1})">다음 경기 ▶</button>
         <button class="game-action secondary-action" onclick="window.resetGagaTeams()">↻ 팀 초기화</button>` : '';
     const refereeStatus = document.getElementById('team-referee-status');
-    refereeStatus.classList.toggle('hidden', !currentGagaRefereeWarning && currentGagaStandbyReferees.length === 0);
+    refereeStatus.classList.toggle('hidden', !playing || (!currentGagaRefereeWarning && currentGagaStandbyReferees.length === 0));
     refereeStatus.classList.toggle('team-referee-warning', currentGagaRefereeWarning);
     refereeStatus.classList.toggle('team-referee-standby', !currentGagaRefereeWarning);
     refereeStatus.innerHTML = currentGagaRefereeWarning
@@ -1783,14 +1783,7 @@ window.renderGagaTeamView = function() {
         const matchupMission = teamMissionResults[matchupId];
         const matchPlayers = [...teamA.members, ...(teamB?.members || [])];
         
-        if (playing) {
-            const heading = `<div class="match-heading team-match-heading">
-                <div class="match-referees" role="status">${matchRefereeMarkup(refereeRotation.teams[i / 2], matchPlayers)}</div>
-                <strong>${teamA.id}팀 vs ${teamB?.id || '대기'}팀</strong>
-                <div class="draw-game-actions">${matchupMission ? '' : `<button id="${matchupId}" type="button" class="game-action referee-action matchup-mission-button" onclick="window.openRouletteModal('team', '${matchupId}')" title="팀전 미션 룰렛" aria-label="${teamA.id}팀과 ${teamB.id}팀 미션 룰렛 열기">미션 룰렛</button>`}<button class="game-action timer-action" onclick="window.openTimerSelectModal()">⏱️ 타이머</button></div>
-            </div>`;
-            toolbar.innerHTML = heading + toolbar.innerHTML;
-        }
+
 
         const createBadges = (team) => team.members.map((m) => {
             let animHTML = '';
@@ -1845,10 +1838,10 @@ window.renderGagaTeamView = function() {
                     <div class="team-members-grid flex-1 gap-2 sm:gap-3 py-2 px-2 overflow-visible items-stretch">${createBadges(teamA)}</div>
                 </div>
                 ${teamB ? `
-                <div class="relative flex flex-col items-center justify-center my-2 xl:my-0 z-10 w-full ${matchupMission ? 'xl:w-48' : 'xl:w-20'} shrink-0 gap-1 sm:gap-2">
-                    ${matchupMission ? `<div class="match-mission-result matchup-mission-result">${missionMarkup(matchupMission)}</div>` : ''}
-                    ${!playing ? `<div class="match-referees" role="status">${matchRefereeMarkup(refereeRotation.teams[i / 2], matchPlayers)}</div>` : ''}
+                <div class="relative flex flex-col items-center justify-center my-2 xl:my-0 z-10 w-full xl:w-20 shrink-0 gap-1 sm:gap-2">
+                    ${playing ? `<div class="match-referees" role="status">${matchRefereeMarkup(refereeRotation.teams[i / 2], matchPlayers)}</div>` : ''}
                     <div class="text-xl sm:text-3xl lg:text-4xl flex items-center justify-center font-black text-slate-400 drop-shadow-sm">VS</div>
+                    ${playing ? `<div class="team-vs-actions">${matchupMission ? '' : `<button id="${matchupId}" type="button" class="game-action referee-action matchup-mission-button" onclick="window.openRouletteModal('team', '${matchupId}')" title="팀전 미션 룰렛" aria-label="${teamA.id}팀과 ${teamB.id}팀 미션 룰렛 열기">미션 룰렛</button>`}<button class="game-action timer-action" onclick="window.openTimerSelectModal()">⏱️ 타이머</button></div>` : ''}
                 </div>
                 <div class="flex-1 flex flex-col sm:flex-row p-3 sm:p-4 rounded-xl sm:rounded-2xl ${teamBgB} border-t-8 xl:border-t-0 xl:border-r-8">
                     ${createPanel(teamB, true)} 
@@ -1858,8 +1851,9 @@ window.renderGagaTeamView = function() {
     }
     container.innerHTML = teamHTML;
     const globalMission = document.getElementById('team-global-mission-result');
-    globalMission.classList.add('hidden');
-    globalMission.innerHTML = teamMissionResults.global ? missionMarkup(teamMissionResults.global) : '';
+    const activeMission = playing && teamMissionResults[`team-roulette-${currentTeamMatchIndex * 2}`];
+    globalMission.classList.toggle('hidden', !activeMission);
+    globalMission.innerHTML = activeMission ? missionMarkup(activeMission) : '';
 }
 
 window.addGagaTeamScore = function(teamId, val) {
