@@ -17,7 +17,7 @@ let currentDrawIsChampions = false;
 
 const audioFiles = {
     title: new Audio('sound/title-theme.mp3'),
-    anthem: new Audio('sound/orchestral-anthem.mp3'),
+    anthem: new Audio('sound/hall-of-fame-theme.mp3'),
     waiting: new Audio('sound/pixels-in-motion.mp3'),
     tadaa: new Audio('sound/tadaa01.mp3'),
     spinner: new Audio('sound/spinner01.mp3'),
