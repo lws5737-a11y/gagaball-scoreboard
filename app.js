@@ -16,6 +16,7 @@ window.isGlobalMuted = localStorage.getItem('gaga-muted') === 'true';
 let currentDrawIsChampions = false;
 
 const audioFiles = {
+    title: new Audio('sound/title-theme.mp3'),
     anthem: new Audio('sound/orchestral-anthem.mp3'),
     waiting: new Audio('sound/pixels-in-motion.mp3'),
     tadaa: new Audio('sound/tadaa01.mp3'),
@@ -23,6 +24,7 @@ const audioFiles = {
     fanfare: new Audio('sound/fanfare.mp3'),
     goodresult: new Audio('sound/goodresult.mp3')
 };
+audioFiles.title.loop = true;
 audioFiles.anthem.loop = true;
 audioFiles.waiting.loop = true;
 Object.values(audioFiles).forEach(audio => { audio.preload = 'none'; });
@@ -49,7 +51,7 @@ function getAudioVolume(key) {
 }
 
 window.playMP3 = function(key) {
-    if (window.gagaPhoneBgmOff && (key === 'anthem' || key === 'waiting')) return;
+    if (window.gagaPhoneBgmOff && (key === 'title' || key === 'anthem' || key === 'waiting')) return;
     if (window.isGlobalMuted || window.gagaRemoteMuted) return;
     if (audioFiles[key]) {
         audioFiles[key].volume = getAudioVolume(key);
@@ -76,13 +78,13 @@ function syncBackgroundMusic() {
     const draw = document.getElementById('gagaDrawModal');
     let track = null;
     if (!titleScreen.classList.contains('hidden') && !titleToggle.classList.contains('hidden')) {
-        track = 'anthem';
+        track = 'title';
     } else if (!app.classList.contains('hidden') && currentTab === 'gagaball'
         && timer.style.display !== 'block'
         && (draw.style.display !== 'flex' || !currentDrawIsChampions)) {
         track = document.getElementById('gaga-view-rank').classList.contains('hidden') ? 'waiting' : 'anthem';
     }
-    for (const key of ['anthem', 'waiting']) {
+    for (const key of ['title', 'anthem', 'waiting']) {
         if (key !== track || window.isGlobalMuted || window.gagaPhoneBgmOff) window.stopMP3(key);
         else window.playMP3(key);
     }
@@ -475,6 +477,7 @@ if (auth && db) {
             window.closeGagaTimer();
             window.dispatchEvent(new Event('gaga-auth'));
             if(unsubscribeSnapshot) { unsubscribeSnapshot(); unsubscribeSnapshot = null; }
+            window.stopMP3('title');
             window.stopMP3('anthem');
             window.stopMP3('waiting');
             document.getElementById('login-screen').classList.remove('hidden');
@@ -651,6 +654,7 @@ window.syncHeaderOffset = function() {
 window.openClassSelection = function() {
     const screen = document.getElementById('class-selection-screen');
     if (screen.classList.contains('hidden')) {
+        window.stopMP3('title');
         window.stopMP3('anthem');
         window.stopMP3('waiting');
         window.closeStartupClassPanel();
@@ -667,7 +671,7 @@ window.openStartupClassPanel = function() {
     const panel = document.getElementById('startup-class-panel');
     if (!panel.classList.contains('hidden')) return;
     // 이 재생 호출은 타이틀 버튼 클릭 안에서 실행되어 브라우저 자동 재생 제한을 피한다.
-    if (audioFiles.anthem.paused) window.playMP3('anthem');
+    if (audioFiles.title.paused) window.playMP3('title');
     panel.classList.remove('hidden');
     document.getElementById('title-start-button').setAttribute('aria-expanded', 'true');
     document.getElementById('title-start-hint').textContent = '학급을 선택하세요';
@@ -733,6 +737,7 @@ window.selectClass = function(className) {
     currentGagaRefereeWarning = false;
     individualMissionResult = null;
     teamMissionResults = {};
+    window.stopMP3('title');
     window.stopMP3('anthem');
     window.stopMP3('waiting');
     
@@ -1237,6 +1242,7 @@ window.startChampionsTournament = function() {
     if (selectedStudents.length < 2) return alert('참가 중인 학생을 2명 이상 선택해주세요.');
     refereeRotation.individual = assignMatchReferee(selectedStudents);
     currentDrawIsChampions = true;
+    window.stopMP3('title');
     window.stopMP3('anthem');
     window.stopMP3('waiting');
 
@@ -1982,6 +1988,7 @@ window.openGagaTimer = function(duration, { autoplay = true } = {}) {
     if (duration !== 60 && duration !== 100) return;
     window.closeTimerSelectModal();
     window.closeGagaTimer(false);
+    window.stopMP3('title');
     window.stopMP3('anthem');
     window.stopMP3('waiting');
     activeTimerDuration = duration;
