@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { readFile } from 'node:fs/promises';
 
 test('waiting music and both champion timer soundtracks are bundled', async () => {
-    for (const filename of ['countdown-individual-60s.mp3', 'countdown-individual-100s.mp3', 'pixels-in-motion.mp3', 'countdown-champions-60s.mp3', 'countdown-champions-100s.mp3']) {
+    for (const filename of ['countdown-individual-60s.mp3', 'countdown-individual-100s.mp3', 'starbound-path.mp3', 'countdown-champions-60s.mp3', 'countdown-champions-100s.mp3']) {
         const sound = await readFile(new URL(`../sound/${filename}`, import.meta.url));
         assert.ok(sound.length > 100_000, `${filename} is unexpectedly small`);
         assert.ok(sound.subarray(0, 3).toString() === 'ID3' || sound[0] === 0xff);
