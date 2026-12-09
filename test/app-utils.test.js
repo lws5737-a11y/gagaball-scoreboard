@@ -36,9 +36,9 @@ test('ranking retains shared competition ranks at page boundaries', () => {
         no: index + 1, score, attendance: true
     }));
     const { podium, pages } = buildRankingPages(roster, 2);
-    assert.deepEqual(podium.map(student => student.rank), [1, 1, 3]);
-    assert.deepEqual(pages.flat().map(student => student.rank), [3, 5, 6, 7]);
-    assert.deepEqual(pages.map(page => page.length), [2, 2]);
+    assert.deepEqual(podium.map(student => student.rank), [1, 1, 3, 3]);
+    assert.deepEqual(pages.flat().map(student => student.rank), [5, 6, 7]);
+    assert.deepEqual(pages.map(page => page.length), [2, 1]);
 });
 
 test('ranking grid fits five TV columns and as many readable rows as available', () => {

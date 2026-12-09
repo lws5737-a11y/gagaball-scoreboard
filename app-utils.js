@@ -62,10 +62,11 @@ export function buildRankingPages(students, pageSize = 12) {
         return { ...student, rank };
     });
     const pages = [];
-    for (let index = 3; index < ranked.length; index += size) {
+    const podium = ranked.filter(student => student.rank <= 3 && Number(student.score) > 0);
+    for (let index = podium.length; index < ranked.length; index += size) {
         pages.push(ranked.slice(index, index + size));
     }
-    return { podium: ranked.slice(0, 3), pages };
+    return { podium, pages };
 }
 
 export function getRankingGridLayout(viewportWidth, availableHeight, remainingCount) {

@@ -1091,17 +1091,20 @@ window.renderGagaRanking = function() {
             <span class="rank-stage-name">${escapeHTML(student.name)}</span>
             <span class="rank-stage-score">${Number(student.score) || 0}점</span>
         </div>` : '';
+    const hasSharedPlace = new Set(podium.map(student => student.rank)).size < podium.length;
+    const sharedStage = [2, 1, 3].map(rank => {
+        const group = podium.filter(student => student.rank === rank);
+        return `<div class="rank-tied-place">${group.map(createMobilePodiumCard).join('')}</div>`;
+    }).join('');
     const podiumHTML = podium.length ? `
-        <div class="rank-podium-scene" role="group" aria-label="상위 세 명 고정 순위">
+        <div class="rank-podium-scene ${hasSharedPlace ? 'rank-tied-scene' : ''}" role="group" aria-label="1~3위 시상대">
             <img src="images/gagaball-rank-podium.png" alt="" aria-hidden="true" class="rank-podium-art">
-            ${createStageStudent(podium[0], 1)}
-            ${createStageStudent(podium[1], 2)}
-            ${createStageStudent(podium[2], 3)}
+            ${hasSharedPlace ? sharedStage : podium.map(student => createStageStudent(student, student.rank)).join('')}
             <img src="images/dongsan-school-emblem.png" alt="동산초등학교 엠블럼" class="rank-school-emblem">
         </div>
-        <div class="rank-mobile-podium" aria-label="상위 세 명 고정 순위">
+        <div class="rank-mobile-podium" aria-label="1~3위 시상대">
             ${podium.map(createMobilePodiumCard).join('')}
-        </div>` : '<p class="ranking-empty">참가 중인 학생이 없습니다.</p>';
+        </div>` : individualPages.length ? '' : '<p class="ranking-empty">참가 중인 학생이 없습니다.</p>';
     const pagesHTML = individualPages.length ? `
         <section class="ranking-pages" aria-label="나머지 학생 순위">
             <div class="rank-page-toolbar">
