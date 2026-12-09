@@ -1,7 +1,18 @@
 // Pure merge logic shared by cloud saves, draft recovery and tests.
 import { validateMissions } from './app-utils.js';
-const same = (a, b) => JSON.stringify(a) === JSON.stringify(b);
+
 const object = value => value !== null && typeof value === 'object' && !Array.isArray(value);
+// Firestore maps may return fields in a different order from the editor.
+function same(a, b) {
+    if (a === b) return true;
+    if (Array.isArray(a) && Array.isArray(b)) {
+        return a.length === b.length && a.every((item, index) => same(item, b[index]));
+    }
+    if (!object(a) || !object(b)) return false;
+    const keys = Object.keys(a);
+    return keys.length === Object.keys(b).length
+        && keys.every(key => Object.hasOwn(b, key) && same(a[key], b[key]));
+}
 const clone = value => value === undefined ? undefined : structuredClone(value);
 export class SyncConflict extends Error {
     constructor(path) { super(`다른 기기에서 같은 항목을 변경했습니다: ${path.join(' / ')}`); this.name = 'SyncConflict'; }
