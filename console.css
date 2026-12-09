@@ -49,6 +49,8 @@
 .console-score button { width:48px;font-size:26px !important;padding:0 !important; }
 .console-student .attendance { grid-column:1;justify-self:start;min-height:36px !important;font-size:12px !important;background:#e5f4ef !important;color:#14614f !important; }
 .console-student .attendance.absent { background:#f1f1f1 !important;color:#666 !important; }
+.console-student .phone-attendance { background:#137044 !important;color:white !important; }
+.console-student .phone-attendance.absent { background:#af3039 !important;color:white !important; }
 .console-team h3 { display:flex;justify-content:space-between;font-size:23px;font-weight:850; }
 .console-team-members button[aria-pressed=true] { background:#fff0b0 !important;border-color:#c99b21 !important; }
 .console-timer { text-align:center;background:#132c48;color:#fff; }

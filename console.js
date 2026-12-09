@@ -85,7 +85,7 @@ export function mountConsole(api) {
         const roster = phone ? [...students].sort((a,b) => group(a) - group(b)) : students;
         const waiting = students.filter(s => s.attendance && !s.gagaDrawn);
         const remaining = phone ? `<span>출전 대기 · 남 ${waiting.filter(s => s.gender === '남').length}명 / 여 ${waiting.filter(s => s.gender === '여').length}명</span>` : '';
-        const rosterRow = s => `<article class="console-student ${phone && s.gagaDrawn ? 'draw-complete' : ''}"><strong>${h(s.name)}</strong><small>${s.isReferee ? '심판 · ' : ''}${s.gagaDrawn ? '출전 완료' : '대기'}</small>${score(s)}${button(s.attendance ? '참석' : '불참', 'toggleAttendance', [s.no], `class="attendance ${s.attendance ? '' : 'absent'}"`)}</article>`;
+        const rosterRow = s => `<article class="console-student ${phone && s.gagaDrawn ? 'draw-complete' : ''}"><strong>${h(s.name)}</strong><small>${s.isReferee ? '심판 · ' : ''}${s.gagaDrawn ? '출전 완료' : '대기'}</small>${score(s)}${button(s.attendance ? '참석' : '불참', 'toggleAttendance', [s.no], `class="attendance ${phone ? 'phone-attendance' : ''} ${s.attendance ? '' : 'absent'}"`)}</article>`;
         let html = '';
         if (!state.currentClass) html = '<div class="console-empty">위에서 학급을 선택해주세요.<br>명단 관리는 기존 화면의 학급 설정에서 할 수 있습니다.</div>';
         else if (page === 'players') html = `<div class="console-section-heading"><h2>참가 선수</h2><span>${students.filter(s => s.attendance).length}명 참석</span></div>
