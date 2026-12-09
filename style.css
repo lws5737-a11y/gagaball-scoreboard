@@ -1001,3 +1001,12 @@ html[data-console='compact'] .timer-screen { background-image:none; background-c
 @media (orientation:portrait), (max-width:600px), (pointer:coarse) and (max-height:600px) {
     .timer-screen, .timer-screen[data-match-mode] { background-image:none; background-color:#101827; }
 }
+
+@media (min-width: 1px) {
+    .rank-tied-scene:not([hidden]) { height: auto; min-height: 240px; padding: 0 1% 36px; }
+    .rank-tied-place { box-sizing: border-box; position: relative; z-index: 1; display: inline-flex; vertical-align: top; width: 32%; flex-wrap: wrap; align-items: flex-start; justify-content: center; gap: .5rem; }
+    .rank-tied-place:nth-of-type(1), .rank-tied-place:nth-of-type(3) { padding-top: 2rem; }
+    .rank-tied-place .rank-mobile-card { display: flex; flex-direction: column; align-items: center; background: #fffef4; border-radius: 1rem; padding: .5rem; max-width: 100%; }
+    .rank-tied-place .rank-podium-avatar { position: static; transform: none; width: 60px; height: 60px; }
+    .rank-tied-scene .rank-school-emblem { top: auto; bottom: 0; height: 32px; }
+}
