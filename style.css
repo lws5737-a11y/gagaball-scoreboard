@@ -1020,12 +1020,19 @@ html[data-console='compact'] .timer-screen { background-image:none; background-c
     to { transform: translate(var(--drift), calc(100dvh + 24px)) rotate(460deg); }
 }
 
-/* Keep the VS artwork visible while the individual clock runs. */
+/* Equal outer rows keep the clock centered between the header and controls. */
 @media (orientation: landscape) and (min-width: 601px) {
+    html:not([data-console='compact']) .timer-screen[data-match-mode='individual'] .timer-screen-content {
+        display: grid;
+        grid-template-rows: 1fr auto 1fr;
+        justify-content: stretch;
+    }
+    html:not([data-console='compact']) .timer-screen[data-match-mode='individual'] .timer-screen-header { align-self: start; }
+    html:not([data-console='compact']) .timer-screen[data-match-mode='individual'] .timer-screen-controls { align-self: end; }
     html:not([data-console='compact']) .timer-screen[data-match-mode='individual'] .timer-screen-center {
-        align-self: flex-start;
+        justify-self: center;
         width: min(31vw, 390px);
-        margin: auto 0;
+        margin: 0;
         padding: 8px clamp(8px, 1vw, 16px);
         background: rgba(12, 19, 37, .56);
         backdrop-filter: none;
