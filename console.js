@@ -95,7 +95,7 @@ export function mountConsole(api) {
         </section>`;
         else if (page === 'players') html = `<div class="console-section-heading"><h2>참가 선수</h2><span>${students.filter(s => s.attendance).length}명 참석</span></div>
           <div class="console-draw"><label>추첨 인원 <select id="console-count">${Array.from({length:10},(_,i)=>`<option ${i===7?'selected':''}>${i+1}</option>`).join('')}</select></label>${remaining}<div>${button('전체 추첨','draw',['all'])}${button('남학생','draw',['남'])}${button('여학생','draw',['여'])}</div></div>
-          <div class="console-selection">${button('심판 임명','picker',['referee'])}${button('왕중왕전','picker',['champions'])}</div>
+          <div class="console-selection">${button('심판 임명','picker',['referee'])}${button('왕중왕전','picker',['champions'])}${button('커플 대진 조정','matchPair',[],'aria-haspopup="dialog" aria-controls="match-pair-dialog"')}</div>
           ${roster.map(rosterRow).join('')}${button('추첨 기록 초기화','resetGagaDraw')}`;
         else if (page === 'teams') html = `<h2>팀 편성</h2><div class="console-draw"><label>팀 수 <select id="console-team-count">${[2,4,6,8].map(n=>`<option>${n}</option>`).join('')}</select></label>${button('밸런스 편성','teams')}${button('팀전 시작','focus',[0],state.match.teams.length < 2 ? 'disabled' : '')}${button('팀 초기화','resetGagaTeams')}</div>
           ${state.match.teams.map(team => `<article class="console-team"><h3>${team.id}팀 <span>${team.score}점</span></h3><div class="console-team-members">${team.members.map(s=>`<span>${h(s.name)}</span>`).join(' · ')}</div>
@@ -360,14 +360,15 @@ export function mountConsole(api) {
         }
         if(controlError())throw new Error(controlError());
         if(api.get().busy)throw new Error('미션 결과가 나올 때까지 기다려주세요.');
+        if(name==='matchPair')return window.openMatchPairSettings();
         if(name==='undo')api.undo();
         else if(name==='picker')window.openPlayerPicker(args[0]);
-        else if(name==='draw'){api.act('draw',args[0],$('console-count').value);page='game';}
+        else if(name==='draw'){if(api.act('draw',args[0],$('console-count').value)!==false)page='game';}
         else if(name==='teams'){focusTV(-1);api.act('teams',$('console-team-count').value);}
         else if(name==='referee'||name==='champions'){api.act(name,[...selected]);if(name==='champions')page='game';}
         else if(name==='mission') {const team=api.get().match.view==='team';api.act('openRouletteModal',team?'team':'individual',team&&focusedMatch>=0?`team-roulette-${focusedMatch*2}`:null);}
         else if(name==='next'&&api.get().match.view!=='team'){api.act('closeGagaTimer');api.act('closeGagaDrawModal');api.act('switchGagaTab','score');page='players';}
-        else if(name==='focus'||name==='next') {const count=Math.ceil(api.get().match.teams.length/2);if(!count)throw new Error('팀을 먼저 편성해주세요.');api.act('startTeamMatch',name==='focus'?args[0]:(focusedMatch+1)%count);page='game';}
+        else if(name==='focus'||name==='next') {const count=Math.ceil(api.get().match.teams.length/2);if(!count)throw new Error('팀을 먼저 편성해주세요.');if(api.act('startTeamMatch',name==='focus'?args[0]:(focusedMatch+1)%count)!==false)page='game';}
         else if(name==='showDraw'){const state=api.get().match;api.restoreMatch({...state,drawOpen:true});}
         else api.act(name,...args);
         queuePublish();render();

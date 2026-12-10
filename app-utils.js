@@ -194,6 +194,23 @@ export function limitSelectedReferees(picked, remaining, maximumReferees = 2) {
     return result;
 }
 
+export function isValidMatchPair(students, pair) {
+    return Array.isArray(pair) && pair.length === 2 && pair[0] !== pair[1] && pair.every((no, index) =>
+        Number.isSafeInteger(no) && no > 0
+        && students.some(student => Number(student.no) === no && student.gender === (index === 0 ? '남' : '여')));
+}
+
+export function pickIndividualPlayers(shuffled, count, refereeLimit, pair) {
+    const pick = pool => limitSelectedReferees(pool.slice(0, count), pool.slice(count), refereeLimit);
+    const picked = pick(shuffled);
+    const paired = pair ? picked.filter(student => pair.includes(Number(student.no))) : [];
+    if (paired.length !== 2) return picked;
+
+    const keepFirst = pick(shuffled.filter(student => student !== paired[1]));
+    const keepSecond = pick(shuffled.filter(student => student !== paired[0]));
+    return keepFirst.length >= keepSecond.length ? keepFirst : keepSecond;
+}
+
 export function isWantedMission(mission) {
     const label = `${mission?.text || ''} ${mission?.desc || ''}`.normalize('NFKC');
     return /현상[\s\u200b-\u200d\ufeff·:!_-]*수배|\bwanted\b/i.test(label);
@@ -282,7 +299,66 @@ export function saveToggle(key, enabled) {
     try { localStorage.setItem(key, String(enabled)); } catch { /* Keep the in-memory preference. */ }
 }
 
-export function buildBalancedTeams(participants, numTeams) {
+const teamMatchup = team => Math.floor((team.id - 1) / 2);
+export function areMatchPairOpponents(teams, pair) {
+    return !!pair && teams.length === 2 && teams.every(team =>
+        pair.some(no => team.members.some(student => Number(student.no) === no)));
+}
+
+function exchangeTeamMembers(teams, points, canExchange) {
+    let best;
+    for (const [index, source] of teams.entries()) {
+        for (const target of teams.slice(index + 1)) {
+            for (const [i, first] of source.members.entries()) {
+                for (const [j, second] of target.members.entries()) {
+                    const bandGap = Math.abs(i - j);
+                    if ((best && bandGap > best.bandGap) || !canExchange(source, target, first, second)) continue;
+                    const difference = points(first) - points(second);
+                    const totals = teams.map(team => team.score
+                        + (team === target ? difference : team === source ? -difference : 0));
+                    const spread = Math.max(...totals) - Math.min(...totals);
+                    const pointGap = Math.abs(difference);
+                    if (!best || bandGap < best.bandGap || spread < best.spread
+                        || (spread === best.spread && pointGap < best.pointGap)) {
+                        best = { source, target, i, j, bandGap, spread, pointGap };
+                    }
+                }
+            }
+        }
+    }
+    if (!best) return false;
+    const { source, target, i, j } = best;
+    [source.members[i], target.members[j]] = [target.members[j], source.members[i]];
+    return true;
+}
+
+function adjustTeamMatchPair(teams, points, pair) {
+    if (!pair) return true;
+    const [first, second] = pair.map(no => teams.find(team => team.members.some(student => Number(student.no) === no)));
+    if (!first || !second || first === second || teamMatchup(first) !== teamMatchup(second)) return true;
+    if (teams.length === 2) {
+        // Move one of the pair to the other's team without changing either team size.
+        return exchangeTeamMembers(teams, points, (_source, _target, a, b) =>
+            pair.includes(Number(a.no)) !== pair.includes(Number(b.no)));
+    }
+
+    // Keep the balanced rosters and change only which teams face one another.
+    const refereeTeams = teams.filter(team => team.members.some(student => student.isReferee));
+    for (const source of [first, second]) {
+        for (const target of teams) {
+            if (teamMatchup(source) === teamMatchup(target)) continue;
+            const refereeMatchups = new Set(refereeTeams.map(team =>
+                teamMatchup(team === source ? target : team === target ? source : team)));
+            if (refereeTeams.length > 1 && refereeMatchups.size < 2) continue;
+            [source.id, target.id] = [target.id, source.id];
+            teams.sort((a, b) => a.id - b.id);
+            return true;
+        }
+    }
+    return false;
+}
+
+export function buildBalancedTeams(participants, numTeams, pair = null) {
     const points = student => Number(student.score) || 0;
     const ranked = participants.map(student => ({ student, tie: Math.random() }))
         .sort((a, b) => points(b.student) - points(a.student) || a.tie - b.tie);
@@ -301,36 +377,13 @@ export function buildBalancedTeams(participants, numTeams) {
 
     // If every appointed referee plays in one matchup, exchange two players.
     // Prefer the same ranking band, then preserve the balance of team totals.
-    const matchup = team => Math.floor((team.id - 1) / 2);
     const refereeTeams = teams.filter(team => team.members.some(student => student.isReferee));
     if (numTeams > 2 && participants.filter(student => student.isReferee).length >= 2
-        && new Set(refereeTeams.map(matchup)).size === 1) {
-        let best;
-        for (const source of refereeTeams) {
-            source.members.forEach((ref, i) => {
-                if (!ref.isReferee) return;
-                for (const target of teams.filter(team => matchup(team) !== matchup(source))) {
-                    target.members.forEach((other, j) => {
-                        const bandGap = Math.abs(i - j);
-                        if (best && bandGap > best.bandGap) return;
-                        const difference = points(ref) - points(other);
-                        const totals = teams.map(team => team.score
-                            + (team === target ? difference : team === source ? -difference : 0));
-                        const spread = Math.max(...totals) - Math.min(...totals);
-                        const pointGap = Math.abs(difference);
-                        if (!best || bandGap < best.bandGap || spread < best.spread
-                            || (spread === best.spread && pointGap < best.pointGap)) {
-                            best = { source, target, i, j, bandGap, spread, pointGap };
-                        }
-                    });
-                }
-            });
-        }
-        if (best) {
-            const { source, target, i, j } = best;
-            [source.members[i], target.members[j]] = [target.members[j], source.members[i]];
-        }
+        && new Set(refereeTeams.map(teamMatchup)).size === 1) {
+        exchangeTeamMembers(teams, points, (source, target, first, second) =>
+            teamMatchup(source) !== teamMatchup(target) && (first.isReferee || second.isReferee));
     }
+    if (!adjustTeamMatchPair(teams, points, pair)) return null;
     return teams.map(team => ({ ...team, score: 0, targetSize: team.members.length,
         members: team.members.map(student => ({ ...student, isKing: false })) }));
 }

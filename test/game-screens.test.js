@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import vm from 'node:vm';
 import { readFile } from 'node:fs/promises';
 import { nextTeamScroll } from '../game-screens.js';
-import { escapeHTML, toggleTeamKingSelection, getMatchReferees, getRefereeQueue } from '../app-utils.js';
+import { escapeHTML, toggleTeamKingSelection, getMatchReferees, getRefereeQueue, areMatchPairOpponents } from '../app-utils.js';
 
 const source = await readFile(new URL('../app.js', import.meta.url), 'utf8');
 const section = (start, end) => source.slice(source.indexOf(start), source.indexOf(end, source.indexOf(start)));
@@ -13,6 +13,7 @@ function setup(index = -1) {
     const ctx = vm.createContext({ currentTeamMatchIndex:index, currentGagaTeams:Array.from({length:4},(_,i)=>({id:i+1,members:[{no:i+1,name:`학생${i+1}`,gender:'남',score:3,isKing:true}]})),
         currentGagaStandbyReferees:[],currentGagaRefereeWarning:false,teamMissionResults:{'team-roulette-0':{text:'왕을 잡아라'}},
         escapeHTML, fallbackSVG:'', missionMarkup:r=>r.text, toggleTeamKingSelection, getMatchReferees, getRefereeQueue,
+        areMatchPairOpponents, getCurrentMatchPair: () => null,
         currentClass:'A', classData:{A:[{no:9,name:'심판9',attendance:true,isReferee:true}]}, refereeRotation:{teams:{0:9,1:9}},
         document:{getElementById:node}, window:{generateCuteAvatar:()=>'',playCoinSound(){},playBumpSound(){},fireConfetti(){}},
         isSpinning:false,rouletteAutoCloseTimer:null,currentDrawIsChampions:true,persistMatch(){},syncBackgroundMusic(){} });
@@ -56,6 +57,17 @@ test('automatic team scrolling reverses at both ends and limits background-tab j
     assert.equal(nextTeamScroll(50,0,100,1,60000).top,61);
     const bottom = nextTeamScroll(99,0,100,1,100);
     assert.ok(nextTeamScroll(bottom.top,0,100,bottom.direction,16).top < 100);
+});
+
+test('an existing matchup cannot start if a newly configured pair would face each other', () => {
+    const {ctx} = setup();
+    ctx.getCurrentMatchPair = () => [1, 2];
+    const alerts = [];
+    ctx.alert = text => alerts.push(text);
+    vm.runInContext(section('window.startTeamMatch = function', 'window.showTeamOverview = function'), ctx);
+    assert.equal(ctx.window.startTeamMatch(0), false);
+    assert.equal(ctx.currentTeamMatchIndex, -1);
+    assert.match(alerts[0], /팀을 다시 편성/);
 });
 
 test('team reset clears match state without changing student scores or referee appointments',()=>{

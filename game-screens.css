@@ -168,6 +168,28 @@ html[data-console=compact] .picker-student img { display:none; }
     .match-heading .game-action { padding:.4rem; }
 }
 #header-actions:has(#gaga-header-tabs.hidden) .header-mission-editor { display:none; }
+#header-actions:has(#gaga-header-tabs.hidden) .header-match-pair { display:none; }
+#match-pair-dialog {
+    margin:auto;
+    width:min(32rem, calc(100% - 2rem));
+    max-height:calc(100dvh - 2rem);
+    overflow:auto;
+    border:1px solid #cbd5e1;
+    border-radius:1rem;
+    padding:clamp(.9rem, 3vw, 1.5rem);
+    background:#f8fafc;
+    color:#0f172a;
+    box-shadow:0 16px 48px #0f172a50;
+}
+#match-pair-dialog::backdrop { background:#0f172aaa; }
+#match-pair-title { margin:0 0 .6rem; font-size:clamp(1.35rem, 4vw, 1.85rem); font-weight:900; }
+#match-pair-help { margin:0; line-height:1.55; color:#475569; }
+.match-pair-fields { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:.75rem; margin:1rem 0; }
+.match-pair-fields label { display:grid; gap:.35rem; font-weight:800; }
+.match-pair-fields select { width:100%; min-height:44px; padding:.45rem; border:1px solid #94a3b8; border-radius:.5rem; background:#fff; }
+#match-pair-dialog footer { display:flex; flex-wrap:wrap; gap:.5rem; justify-content:flex-end; }
+#match-pair-clear[hidden] { display:none; }
+#match-pair-error { color:#991b1b; margin:.5rem 0; }
 
 .avatar-round-panel { width:min(96vw,1200px); max-width:1200px; max-height:90dvh; overflow:auto; }
 .avatar-round-panel > p { margin:.7rem 0 1rem; }

@@ -82,6 +82,7 @@ Google 계정으로 시작하기
     </div>
     <div id="header-tools" class="flex items-center justify-center gap-2 sm:gap-4">
     <button onclick="window.openPlayerPicker('referee')" class="game-action referee-action">⚖️ 심판 임명</button>
+    <button type="button" onclick="window.openMatchPairSettings()" class="game-action referee-action header-match-pair" aria-haspopup="dialog" aria-controls="match-pair-dialog">커플 대진 조정</button>
     <button type="button" onclick="window.openAvatarRound()" class="game-action referee-action header-avatar-round">🎨 내 아바타 고르기</button>
     <button type="button" onclick="window.openRouletteEditModal('individual')" class="game-action referee-action header-mission-editor">🎡 미션 룰렛</button>
     <button onclick="window.resetAllScoresDB()" class="header-tool-btn bg-slate-200 text-slate-700 px-4 sm:px-6 py-2 sm:py-2.5 rounded-xl font-bold shadow-md hover:bg-slate-300 text-sm sm:text-xl transition transform hover:scale-105 whitespace-nowrap">🔄 점수 초기화</button>
@@ -424,6 +425,23 @@ placeholder="엑셀에서 번호, 이름, 성별을 복사해 붙여넣으세요
         <div id="stamp-grid-container" class="grid grid-cols-4 sm:grid-cols-5 gap-3 sm:gap-4 overflow-y-auto pr-2 max-h-[60vh]"></div>
     </div>
 </div>
+
+<dialog id="match-pair-dialog" aria-labelledby="match-pair-title" aria-describedby="match-pair-help">
+    <form id="match-pair-form">
+        <h2 id="match-pair-title">커플 대진 조정</h2>
+        <p id="match-pair-help">남학생 1명과 여학생 1명을 선택하세요. 개인전에서는 서로 다른 회차에, 팀전에서는 같은 팀이나 서로 다른 경기에 배정합니다.</p>
+        <div class="match-pair-fields">
+            <label>남학생 <select id="match-pair-boy" required></select></label>
+            <label>여학생 <select id="match-pair-girl" required></select></label>
+        </div>
+        <p id="match-pair-error" role="alert" hidden></p>
+        <footer>
+            <button type="button" class="game-action secondary-action" id="match-pair-clear">지정 해제</button>
+            <button type="button" class="game-action secondary-action" id="match-pair-close">닫기</button>
+            <button type="submit" class="game-action referee-action" id="match-pair-save">저장</button>
+        </footer>
+    </form>
+</dialog>
 
 <div id="avatar-round" class="gaga-modal-overlay" role="dialog" aria-modal="true" aria-labelledby="avatar-round-title">
     <div class="gaga-modal-content avatar-round-panel">

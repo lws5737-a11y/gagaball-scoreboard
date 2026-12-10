@@ -76,3 +76,20 @@ test('student deletion policy does not suppress conflicting additions or class d
     const deleted=state(),edited=state();delete deleted.data.A;edited.data.A[0].name='changed';
     assert.throws(()=>mergeSchoolState(base,deleted,edited),SyncConflict);
 });
+
+test('different classes can set match pairs concurrently and deleted students clear their pair', () => {
+    const base = state();
+    base.data.B[0].gender = '남';
+    base.data.B.push({ no: 2, name: '라', gender: '여', score: 0 });
+    const left = { ...structuredClone(base), matchPairByClass: { A: [1, 2] } };
+    const right = { ...structuredClone(base), matchPairByClass: { B: [1, 2] } };
+    const merged = mergeSchoolState(base, left, right);
+    assert.deepEqual(merged.matchPairByClass, { A: [1, 2], B: [1, 2] });
+    assert.deepEqual(validateBackup({ version: 1, school: merged }), merged);
+    const deleted = structuredClone(merged);
+    deleted.data.A.pop();
+    const scored = structuredClone(merged);
+    scored.data.B[0].score = 3;
+    assert.deepEqual(mergeSchoolState(merged, deleted, scored).matchPairByClass, { B: [1, 2] });
+    assert.throws(() => validateBackup({ version: 1, school: deleted }), /커플 대진 조정 백업 형식 오류/);
+});

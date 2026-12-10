@@ -1,4 +1,4 @@
-import { buildBalancedTeams, getTeamRefereePlan } from '../app-utils.js';
+import { areMatchPairOpponents, buildBalancedTeams, getTeamRefereePlan, isValidMatchPair, pickIndividualPlayers } from '../app-utils.js';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFile } from 'node:fs/promises';
@@ -16,8 +16,8 @@ test('class picker, participant actions, and roulette timer controls are wired i
     assert.match(script, /window\.assignSelectedReferees = function\(\)/);
     assert.match(script, /window\.startChampionsTournament = function\(\)/);
     assert.match(script, /getIndividualRefereeLimit\(classData\[currentClass\]\)/);
-    assert.match(script, /limitSelectedReferees\(picked, available\.slice\(actualDrawCount\), refereeLimit\)/);
-    assert.match(script, /buildBalancedTeams\(refereePlan\.participants, numTeams\)/);
+    assert.match(script, /pickIndividualPlayers\(available, drawCount, refereeLimit, getCurrentMatchPair\(\)\)/);
+    assert.match(script, /buildBalancedTeams\(refereePlan\.participants, numTeams, getCurrentMatchPair\(\)\)/);
     assert.match(script, /getTeamRefereePlan\(available, numTeams, refereeRotation\)/);
     assert.match(html, /id="team-referee-status"/);
     assert.match(script, /2팀전 예외: 모든 심판이 출전/);
@@ -80,5 +80,54 @@ test('referee swaps preserve score balance within the same point tier', (t) => {
     assert.equal(Math.max(...totals) - Math.min(...totals), 12);
     for (const pair of [teams.slice(0, 2), teams.slice(2)]) {
         assert.equal(pair.flatMap(team => team.members).filter(student => student.isReferee).length, 1);
+    }
+});
+
+test('the individual draw fills available spots without drawing the pair or using the last referee', () => {
+    const students = [
+        { no: 2, gender: '여', isReferee: true },
+        { no: 1, gender: '남' },
+        { no: 3, gender: '여', isReferee: true },
+        { no: 4, gender: '남' },
+    ];
+    assert.equal(isValidMatchPair(students, [1, 2]), true);
+    assert.equal(isValidMatchPair(students, [1, 4]), false);
+    assert.equal(isValidMatchPair(students, [2, 1]), false);
+    const picked = pickIndividualPlayers(students, 3, 1, [1, 2]);
+    assert.deepEqual(picked.map(s => s.no), [1, 3, 4]);
+    assert.equal(pickIndividualPlayers(students.slice(0, 2), 2, 1, [1, 2]).length, 1);
+    assert.deepEqual(pickIndividualPlayers(students.slice(1, 3), 2, 1, [1, 2]), students.slice(1, 3));
+});
+
+test('2, 4, 6 and 8 team draws keep the pair out of opposing teams and preserve available referees', (t) => {
+    t.mock.method(Math, 'random', () => 0.5);
+    for (const count of [2, 4, 6, 8]) {
+        for (const size of [count, count + 1, count + 2, count * 3 + 1]) {
+            for (const referees of [0, 1, 2, size]) {
+                const roster = Array.from({ length: size }, (_, i) => ({ no: i + 1, attendance: true,
+                    isReferee: i < referees, gender: i % 2 === 0 ? '남' : '여', score: size - i }));
+                const { participants } = getTeamRefereePlan(roster, count);
+                if (participants.length < count) continue;
+                for (const boy of roster.filter(student => student.gender === '남')) {
+                    for (const girl of roster.filter(student => student.gender === '여')) {
+                        const pair = [boy.no, girl.no];
+                        const teams = buildBalancedTeams(participants, count, pair);
+                        if (participants.length === 2 && participants.every(s => pair.includes(s.no))) {
+                            assert.equal(teams, null);
+                            continue;
+                        }
+                        const members = teams.flatMap(team => team.members).map(s => s.no).sort((a, b) => a - b);
+                        assert.deepEqual(members, participants.map(s => s.no));
+                        assert.ok(Math.max(...teams.map(team => team.targetSize)) - Math.min(...teams.map(team => team.targetSize)) <= 1);
+                        for (let i = 0; i < count; i += 2) {
+                            const opponents = teams.slice(i, i + 2);
+                            assert.equal(areMatchPairOpponents(opponents, pair), false);
+                            const playing = opponents.flatMap(team => team.members);
+                            if (referees) assert.ok(roster.some(s => s.isReferee && !playing.some(player => player.no === s.no)));
+                        }
+                    }
+                }
+            }
+        }
     }
 });

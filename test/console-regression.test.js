@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { readFile } from 'node:fs/promises';
 import vm from 'node:vm';
 import { randomUUID } from 'node:crypto';
-import { mergeSchoolState } from '../state-sync.js';
+import { mergeSchoolState, normalizeMatchPairs } from '../state-sync.js';
 import { assignUniqueClassAvatars, avatarPaths, getTeamRefereePlan, buildBalancedTeams } from '../app-utils.js';
 
 const source = await readFile(new URL('../app.js', import.meta.url), 'utf8');
@@ -17,7 +17,7 @@ const school = () => ({ data: { A: [{ no: 1, name: '학생', gender: '남', scor
 
 test('editing loaded data never mutates the acknowledged cloud snapshot', () => {
     const saved = school();
-    const ctx = vm.createContext({ structuredClone, currentGagaTeams: [], currentClass: 'A', isSpinning: false,
+    const ctx = vm.createContext({ structuredClone, normalizeMatchPairs, matchPairByClass: {}, currentGagaTeams: [], currentClass: 'A', isSpinning: false,
         currentMissionsType: 'individual', classData: {}, groupScores: {}, groupRecords: {}, classStamps: {},
         hiddenClasses: [], globalStampImage: '', individualMissions: [], teamMissions: [], currentMissions: [] });
     vm.runInContext(section('function applySchool(', 'function refreshSchoolViews('), ctx);
@@ -91,7 +91,7 @@ test('roster saves preserve concurrent additions, avatar uniqueness, attendance 
 test('team scores start at zero and include students without a gender value', () => {
     const students = Array.from({ length: 9 }, (_, i) => ({ no: i + 1, score: i + 1,
         gender: ['남', '여', '-'][i % 3], isReferee: i < 3 }));
-    const ctx = vm.createContext({ getTeamRefereePlan, buildBalancedTeams,
+    const ctx = vm.createContext({ getTeamRefereePlan, buildBalancedTeams, getCurrentMatchPair: () => null,
         currentGagaTeams: [], currentGagaStandbyReferees: [], currentGagaRefereeWarning: false,
         refereeRotation: { teams: {} }, assignMatchReferee: () => null,
         teamMissionResults: {}, syncBackgroundMusic() {}, alert: message => assert.fail(message),

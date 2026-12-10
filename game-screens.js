@@ -45,8 +45,57 @@ function mountComicViewer() {
     });
 }
 
+function mountMatchPairSettings(api) {
+    const dialog = document.getElementById('match-pair-dialog');
+    const form = document.getElementById('match-pair-form');
+    const boy = document.getElementById('match-pair-boy');
+    const girl = document.getElementById('match-pair-girl');
+    const save = document.getElementById('match-pair-save');
+    const clear = document.getElementById('match-pair-clear');
+    const error = document.getElementById('match-pair-error');
+    let className;
+
+    function populate(select, students, gender, selectedNo) {
+        select.replaceChildren(new Option('학생 선택', ''));
+        for (const student of students.filter(student => student.gender === gender)) {
+            select.add(new Option(`${student.no}번 ${student.name}`, student.no));
+        }
+        select.value = selectedNo ?? '';
+    }
+
+    window.openMatchPairSettings = () => {
+        if (window.gagaCanControl?.() === false) return;
+        const state = api.get();
+        if (!state.className || dialog.open) return;
+        className = state.className;
+        const pair = api.getMatchPair();
+        const students = state.students.sort((a, b) => a.no - b.no);
+        populate(boy, students, '남', pair?.[0]);
+        populate(girl, students, '여', pair?.[1]);
+        clear.hidden = !pair;
+        error.hidden = true;
+        save.disabled = !boy.value || !girl.value;
+        dialog.showModal();
+    };
+    form.addEventListener('change', () => { save.disabled = !boy.value || !girl.value; });
+    const update = pair => {
+        if (api.saveMatchPair(className, pair)) dialog.close();
+        else {
+            error.textContent = '현재 학급과 학생 명단을 확인한 뒤 다시 시도해주세요.';
+            error.hidden = false;
+        }
+    };
+    form.addEventListener('submit', event => {
+        event.preventDefault();
+        update([Number(boy.value), Number(girl.value)]);
+    });
+    clear.addEventListener('click', () => update(null));
+    document.getElementById('match-pair-close').addEventListener('click', () => dialog.close());
+}
+
 export function mountGameScreens(api) {
     mountComicViewer();
+    mountMatchPairSettings(api);
     const modal = document.createElement('div');
     modal.id = 'player-picker';
     modal.className = 'gaga-modal-overlay';

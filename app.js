@@ -1,11 +1,11 @@
 import { auth, db, provider } from './firebase-config.js';
 import { signInWithPopup, signOut, onAuthStateChanged } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-auth.js";
 import { doc, getDoc, runTransaction, onSnapshot } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-firestore.js";
-import { mergeSchoolState, validateBackup, timerPosition } from './state-sync.js';
+import { mergeSchoolState, normalizeMatchPairs, validateBackup, timerPosition } from './state-sync.js';
 import { mountConsole } from './console.js';
 import { mountGameScreens } from './game-screens.js';
 import { bindChallengeControls, challengePanel, challengeParticipants, challengeTally, mergeChallengeLesson, nextChallengeVote } from './challenge.js';
-import { readToggle, saveToggle, assignUniqueClassAvatars, pickAvatarStudents, confirmStudentAvatar, avatarPaths, buildRankingPages, escapeHTML, getCountdownState, rotateMatchReferee, getMatchReferees, getIndividualRefereeLimit, getRankingGridLayout, buildBalancedTeams, getTeamRefereePlan, isWantedMission, limitSelectedReferees, mergeStudent, normalizeClassName, sortParticipants, toggleTeamKingSelection, validateMissions } from './app-utils.js';
+import { readToggle, saveToggle, assignUniqueClassAvatars, pickAvatarStudents, confirmStudentAvatar, avatarPaths, buildRankingPages, escapeHTML, getCountdownState, rotateMatchReferee, getMatchReferees, getIndividualRefereeLimit, getRankingGridLayout, buildBalancedTeams, getTeamRefereePlan, isWantedMission, isValidMatchPair, pickIndividualPlayers, areMatchPairOpponents, mergeStudent, normalizeClassName, sortParticipants, toggleTeamKingSelection, validateMissions } from './app-utils.js';
 
 // ==========================================
 // 1. 오디오 통합 관리 (MP3 + Web Audio API)
@@ -339,6 +339,7 @@ window.deleteStudent = function(no) {
     if (!confirm(`${student.no}번 ${student.name} 학생을 삭제하시겠습니까?\n점수와 경기 기록도 함께 삭제됩니다.`)) return;
 
     classData[currentClass] = classData[currentClass].filter(item => Number(item.no) !== Number(no));
+    if (matchPairByClass[currentClass]?.includes(Number(no))) delete matchPairByClass[currentClass];
     window.selectedParticipants = window.selectedParticipants.filter(selectedNo => Number(selectedNo) !== Number(no));
     currentGagaTeams.forEach(team => {
         team.members = team.members.filter(member => Number(member.no) !== Number(no));
@@ -366,6 +367,21 @@ sessionStorage.setItem('gaga-writer', writerId);
 const schoolRef = () => doc(db, 'artifacts', 'running-measurement-app', 'sharedRooms', 'dongsan-school-db');
 const draftKey = () => `gaga-draft-v1:${userId}:${writerId}`;
 let classInputDates = {};
+let matchPairByClass = {};
+function getCurrentMatchPair() {
+    const pair = matchPairByClass[currentClass];
+    return isValidMatchPair(classData[currentClass] || [], pair) ? pair : null;
+}
+function saveMatchPair(className, pair) {
+    const roster = classData[className];
+    if (!roster || currentClass !== className || timerModel?.challenge
+        || window.gagaCanControl?.() === false) return false;
+    if (pair && !isValidMatchPair(roster, pair)) return false;
+    if (pair) matchPairByClass[className] = [...pair];
+    else delete matchPairByClass[className];
+    saveData();
+    return true;
+}
 const classDateFormat = new Intl.DateTimeFormat('ko-KR', { timeZone:'Asia/Seoul', year:'numeric', month:'long', day:'numeric', weekday:'long' });
 function showClassInputDate() {
     const timestamp = classInputDates[currentClass];
@@ -373,11 +389,13 @@ function showClassInputDate() {
         ? '최근 입력 · ' + classDateFormat.format(timestamp) : '최근 입력 · 기록 없음';
 }
 function schoolState() {
-    return structuredClone({ classInputDates, data: classData, scores: groupScores, records: groupRecords, stamps: classStamps,
+    return structuredClone({ classInputDates, matchPairByClass: normalizeMatchPairs(classData, matchPairByClass),
+        data: classData, scores: groupScores, records: groupRecords, stamps: classStamps,
         stampImage: globalStampImage, hiddenClasses, rouletteMissions: { individual: individualMissions, team: teamMissions, champions: championsMissions } });
 }
 function readSchool(data = {}) {
-    return { classInputDates: data.classInputDates || {}, data: data.data || {}, scores: data.scores || {}, records: data.records || {}, stamps: data.stamps || {},
+    return { classInputDates: data.classInputDates || {}, matchPairByClass: normalizeMatchPairs(data.data || {}, data.matchPairByClass),
+        data: data.data || {}, scores: data.scores || {}, records: data.records || {}, stamps: data.stamps || {},
         stampImage: data.stampImage || defaultStampImg, hiddenClasses: data.hiddenClasses || [],
         rouletteMissions: { individual: data.rouletteMissions?.individual || defaultIndividualMissions,
             champions: data.rouletteMissions?.champions || data.rouletteMissions?.individual || defaultIndividualMissions, team: data.rouletteMissions?.team || defaultTeamMissions } };
@@ -386,6 +404,7 @@ function applySchool(data) {
     // Keep the last acknowledged cloud snapshot immutable for three-way merging.
     data = structuredClone(data);
     classInputDates = data.classInputDates || {};
+    matchPairByClass = normalizeMatchPairs(data.data, data.matchPairByClass);
     classData = data.data; groupScores = data.scores; groupRecords = data.records; classStamps = data.stamps;
     hiddenClasses = data.hiddenClasses; globalStampImage = data.stampImage;
     championsMissions = data.rouletteMissions.champions || data.rouletteMissions.individual; individualMissions = data.rouletteMissions.individual; teamMissions = data.rouletteMissions.team;
@@ -1580,6 +1599,7 @@ function finishEventReveal() {
 
 window.triggerGagaDraw = function(targetGender) {
     if(!currentClass) return;
+    const className = currentClass;
     const drawCount = parseInt(document.getElementById('gaga-draw-count').value, 10);
     const refereeLimit = getIndividualRefereeLimit(classData[currentClass]);
     let available = classData[currentClass].filter(s => s.attendance && !s.gagaDrawn
@@ -1591,6 +1611,7 @@ window.triggerGagaDraw = function(targetGender) {
 
     setTimeout(() => {
         finishEventReveal();
+        if (currentClass !== className) return;
         window.executeGagaDraw(targetGender, drawCount, available, refereeLimit);
     }, 2400);
 }
@@ -1600,13 +1621,14 @@ window.executeGagaDraw = function(targetGender, drawCount, available, refereeLim
     available = available.map(s => classData[currentClass].find(student => student.no === s.no))
         .filter(s => s && s.attendance && !s.gagaDrawn && (targetGender === 'all' || s.gender === targetGender));
     refereeLimit = getIndividualRefereeLimit(classData[currentClass]);
+    for (let i = available.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [available[i], available[j]] = [available[j], available[i]]; }
+    const picked = pickIndividualPlayers(available, drawCount, refereeLimit, getCurrentMatchPair());
+    if (picked.length === 0) {
+        alert('현재 조건으로 뽑을 수 있는 대기 학생이 없습니다.');
+        return false;
+    }
     window.closeGagaTimer(false);
     currentDrawIsChampions = false;
-    const actualDrawCount = Math.min(drawCount, available.length);
-    for (let i = available.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [available[i], available[j]] = [available[j], available[i]]; }
-    let picked = available.slice(0, actualDrawCount);
-    
-    picked = limitSelectedReferees(picked, available.slice(actualDrawCount), refereeLimit);
 
     refereeRotation.individual = assignMatchReferee(picked);
     picked.forEach(s => s.gagaDrawn = true);
@@ -1660,12 +1682,18 @@ window.startTeamMatch = function(index = 0) {
     if (window.gagaRemoteRouletteBusy) return;
     const count = Math.ceil(currentGagaTeams.length / 2);
     if (!count || isSpinning || rouletteAutoCloseTimer) return;
+    const matchIndex = Math.max(0, Math.min(count - 1, Number(index) || 0));
+    const opponents = currentGagaTeams.slice(matchIndex * 2, matchIndex * 2 + 2);
+    if (areMatchPairOpponents(opponents, getCurrentMatchPair())) {
+        alert('이 경기에 대진 조정 대상 학생이 상대 팀으로 배정되어 있습니다. 팀을 다시 편성해주세요.');
+        return false;
+    }
     window.closeGagaTimer(false);
     window.closeGagaDrawModal();
     currentDrawIsChampions = false;
-    currentTeamMatchIndex = Math.max(0, Math.min(count - 1, Number(index) || 0));
+    currentTeamMatchIndex = matchIndex;
     if (!Object.hasOwn(refereeRotation.teams, currentTeamMatchIndex)) {
-        const players = currentGagaTeams.slice(currentTeamMatchIndex * 2, currentTeamMatchIndex * 2 + 2).flatMap(team => team.members);
+        const players = opponents.flatMap(team => team.members);
         refereeRotation.teams[currentTeamMatchIndex] = assignMatchReferee(players);
     }
     window.switchGagaTab('team');
@@ -1717,10 +1745,17 @@ window.triggerGagaTeams = function() {
 
 window.executeGagaTeams = function(numTeams, available) {
     const refereePlan = getTeamRefereePlan(available, numTeams, refereeRotation);
-    if(refereePlan.participants.length < numTeams) return alert("심판 대기 학생을 제외하면 팀마다 한 명씩 배정할 수 없습니다.");
+    if (refereePlan.participants.length < numTeams) {
+        alert('심판 대기 학생을 제외하면 팀마다 한 명씩 배정할 수 없습니다.');
+        return false;
+    }
+    const teams = buildBalancedTeams(refereePlan.participants, numTeams, getCurrentMatchPair());
+    if (!teams) {
+        alert('지정한 두 학생을 상대 팀으로 만나지 않게 편성하려면 참가 학생이 더 필요합니다.');
+        return false;
+    }
     window.closeGagaTimer(false);
     window.closeGagaDrawModal();
-    const teams = buildBalancedTeams(refereePlan.participants, numTeams);
 
     refereeRotation.teams = {};
     currentGagaTeams = teams;
@@ -2612,6 +2647,7 @@ window.addNewClass = function() {
 window.deleteClass = function(clsName) {
     if (confirm(`'${clsName}' 학급을 삭제하시겠습니까?`)) {
         delete classData[clsName]; delete groupScores[clsName]; delete groupRecords[clsName]; delete classStamps[clsName];
+        delete matchPairByClass[clsName];
         hiddenClasses = hiddenClasses.filter(c => c !== clsName);
         if(currentClass === clsName) {
             currentClass = ""; 
@@ -2848,7 +2884,7 @@ for (const name of trackedActions) {
         if ((window.gagaReadOnly || window.gagaRemoteRouletteBusy) && !applyingMatch) return;
         const before = schoolState(), match = captureMatch();
         const result = original(...args);
-        if (['executeGagaDraw', 'executeGagaTeams', 'startChampionsTournament'].includes(name)) presentationEffect = {
+        if (result !== false && ['executeGagaDraw', 'executeGagaTeams', 'startChampionsTournament'].includes(name)) presentationEffect = {
             id: crypto.randomUUID(), at: Date.now(), kind: name === 'executeGagaTeams' ? 'team' : 'draw' };
         if (!applyingMatch && JSON.stringify(before) !== JSON.stringify(schoolState())) {
             undoEntries.push({ before, after: schoolState(), match }); undoEntries = undoEntries.slice(-15);
@@ -2935,19 +2971,28 @@ mountConsole({
             document.getElementById('gaga-draw-count').value = args[1];
             const roster = classData[currentClass] || []; const limit = getIndividualRefereeLimit(roster);
             const available = roster.filter(s => s.attendance && !s.gagaDrawn && (args[0] === 'all' || s.gender === args[0]) && (!s.isReferee || limit > 0));
-            if (!available.length) return alert('추첨할 대기 학생이 없습니다. 추첨 기록을 초기화해주세요.');
-            window.executeGagaDraw(args[0], Number(args[1]), available, limit);
-        } else if (name === 'teams') { window.executeGagaTeams(Number(args[0]), (classData[currentClass] || []).filter(s => s.attendance)); window.switchGagaTab('team'); }
+            if (!available.length) {
+                alert('추첨할 대기 학생이 없습니다. 추첨 기록을 초기화해주세요.');
+                return false;
+            }
+            if (window.executeGagaDraw(args[0], Number(args[1]), available, limit) === false) return false;
+        } else if (name === 'teams') {
+            if (window.executeGagaTeams(Number(args[0]), (classData[currentClass] || []).filter(s => s.attendance)) !== false) window.switchGagaTab('team');
+        }
         else if (name === 'referee') { window.selectedParticipants = args[0]; window.assignSelectedReferees(); }
         else if (name === 'champions') { window.closeGagaTimer(false); window.switchGagaTab('score'); window.selectedParticipants = args[0]; window.startChampionsTournament(); }
         else if (['resetGagaTeams', 'startTeamMatch', 'showTeamOverview', 'selectClass', 'toggleAttendance', 'changeGagaScore', 'addGagaTeamScore', 'toggleTeamKing', 'openRouletteModal', 'openGagaTimer',
-            'toggleGagaTimerPause', 'restartGagaTimer', 'closeGagaTimer', 'closeGagaDrawModal', 'switchGagaTab', 'setGlobalVolume', 'toggleGlobalMute', 'resetGagaDraw'].includes(name)) window[name](...args);
+            'toggleGagaTimerPause', 'restartGagaTimer', 'closeGagaTimer', 'closeGagaDrawModal', 'switchGagaTab', 'setGlobalVolume', 'toggleGlobalMute', 'resetGagaDraw'].includes(name)) {
+            if (window[name](...args) === false) return false;
+        }
         persistMatch();
     }
 });
 
 mountGameScreens({
     get: () => ({ className: currentClass, students: classData[currentClass] || [] }),
+    getMatchPair: getCurrentMatchPair,
+    saveMatchPair,
     avatar: student => window.generateCuteAvatar(student),
     canScroll: () => currentTab === 'gagaball' && currentTeamMatchIndex < 0 && currentGagaTeams.length > 0,
     choose: (purpose, numbers) => {

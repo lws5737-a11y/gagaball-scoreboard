@@ -1,5 +1,5 @@
 // Pure merge logic shared by cloud saves, draft recovery and tests.
-import { validateMissions } from './app-utils.js';
+import { isValidMatchPair, validateMissions } from './app-utils.js';
 
 const object = value => value !== null && typeof value === 'object' && !Array.isArray(value);
 // Firestore maps may return fields in a different order from the editor.
@@ -14,11 +14,16 @@ function same(a, b) {
         && keys.every(key => Object.hasOwn(b, key) && same(a[key], b[key]));
 }
 const clone = value => value === undefined ? undefined : structuredClone(value);
+export function normalizeMatchPairs(data, pairs) {
+    return Object.fromEntries(Object.entries(pairs || {}).filter(([name, pair]) =>
+        Object.hasOwn(data, name) && isValidMatchPair(data[name], pair)));
+}
 export class SyncConflict extends Error {
     constructor(path) { super(`다른 기기에서 같은 항목을 변경했습니다: ${path.join(' / ')}`); this.name = 'SyncConflict'; }
 }
 function keyed(state) {
     const result = clone(state);
+    result.matchPairByClass = normalizeMatchPairs(result.data || {}, result.matchPairByClass);
     result.data = Object.fromEntries(Object.entries(result.data || {}).map(([name, students]) =>
         [name, Object.fromEntries(students.map(student => [String(student.no), student]))]));
     return result;
@@ -26,6 +31,7 @@ function keyed(state) {
 function unkeyed(state) {
     state.data = Object.fromEntries(Object.entries(state.data || {}).map(([name, students]) =>
         [name, Object.values(students).sort((a, b) => a.no - b.no)]));
+    state.matchPairByClass = normalizeMatchPairs(state.data, state.matchPairByClass);
     return state;
 }
 function merge(base, local, remote, path) {
@@ -73,6 +79,12 @@ export function validateBackup(value) {
             seen.add(s.no);
         }
         if (['남', '여'].some(gender => students.filter(s => s.gender === gender).length > 100)) throw new Error(`${name}: 남학생·여학생은 각각 최대 100명입니다.`);
+    }
+    if (value.school.matchPairByClass !== undefined) {
+        const pairs = value.school.matchPairByClass;
+        if (!object(pairs) || Object.keys(normalizeMatchPairs(value.school.data, pairs)).length !== Object.keys(pairs).length) {
+            throw new Error('커플 대진 조정 백업 형식 오류');
+        }
     }
     return clone(value.school);
 }
