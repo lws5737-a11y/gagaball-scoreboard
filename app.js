@@ -4,7 +4,7 @@ import { doc, getDoc, runTransaction, onSnapshot } from "https://www.gstatic.com
 import { mergeSchoolState, validateBackup, timerPosition } from './state-sync.js';
 import { mountConsole } from './console.js';
 import { mountGameScreens } from './game-screens.js';
-import { readToggle, saveToggle, assignUniqueClassAvatars, pickAvatarStudents, confirmStudentAvatar, avatarPaths, buildRankingPages, escapeHTML, getCountdownState, rotateMatchReferee, getMatchReferees, getIndividualRefereeLimit, getRankingGridLayout, getRefereeEligibleTeams, getTeamRefereePlan, isWantedMission, limitSelectedReferees, mergeStudent, normalizeClassName, sortParticipants, toggleTeamKingSelection, validateMissions } from './app-utils.js';
+import { readToggle, saveToggle, assignUniqueClassAvatars, pickAvatarStudents, confirmStudentAvatar, avatarPaths, buildRankingPages, escapeHTML, getCountdownState, rotateMatchReferee, getMatchReferees, getIndividualRefereeLimit, getRankingGridLayout, buildBalancedTeams, getTeamRefereePlan, isWantedMission, limitSelectedReferees, mergeStudent, normalizeClassName, sortParticipants, toggleTeamKingSelection, validateMissions } from './app-utils.js';
 
 // ==========================================
 // 1. 오디오 통합 관리 (MP3 + Web Audio API)
@@ -1654,15 +1654,6 @@ window.closeGagaDrawModal = function() {
 }
 
 // 팀 편성 로직
-const getStudentPower = (student, validRecords) => {
-    let bs = (parseInt(student.ballSense) || 0) * 60; 
-    let rs = 0;
-    if (student.recordMs > 0 && validRecords.length > 0) {
-        let rank = validRecords.indexOf(student.recordMs);
-        rs = 100 - (rank / validRecords.length * 100);
-    }
-    return bs + rs; 
-};
 
 let currentGagaTeams = [];
 let currentTeamMatchIndex = -1;
@@ -1728,49 +1719,7 @@ window.executeGagaTeams = function(numTeams, available) {
     if(refereePlan.participants.length < numTeams) return alert("심판 대기 학생을 제외하면 팀마다 한 명씩 배정할 수 없습니다.");
     window.closeGagaTimer(false);
     window.closeGagaDrawModal();
-    const participants = refereePlan.participants;
-    const totalParticipants = participants.length; const baseSize = Math.floor(totalParticipants / numTeams); const remainder = totalParticipants % numTeams;
-    let targetSizes = new Array(numTeams).fill(baseSize); for(let i = 0; i < remainder; i++) targetSizes[i]++;
-
-    const teams = Array.from({length: numTeams}, (_, i) => ({ id: i + 1, members: [], score: 0, targetSize: targetSizes[i] }));
-    let validRecords = participants.filter(s => s.recordMs > 0).map(s => s.recordMs).sort((a,b) => a - b);
-    const sortByPower = (a, b) => {
-        let pA = getStudentPower(a, validRecords) + (a.score||0)*150;
-        let pB = getStudentPower(b, validRecords) + (b.score||0)*150;
-        return pB - pA;
-    };
-
-    let referees = participants.filter(s => s.isReferee).sort(sortByPower);
-    let nonReferees = participants.filter(s => !s.isReferee);
-    
-    let boys = nonReferees.filter(s => s.gender === '남').sort(sortByPower); 
-    let girls = nonReferees.filter(s => s.gender === '여').sort(sortByPower);
-    let unspecified = nonReferees.filter(s => !['남', '여'].includes(s.gender)).sort(sortByPower);
-
-    function distribute(group) {
-        group.forEach(student => {
-            let eligibleTeams = teams.filter(t => t.members.length < t.targetSize);
-            let minMembers = Math.min(...eligibleTeams.map(t => t.members.length));
-            let candidates = eligibleTeams.filter(t => t.members.length === minMembers);
-            candidates.sort(() => Math.random() - 0.5); candidates.sort((a, b) => a.score - b.score); 
-            candidates[0].members.push(student); candidates[0].score += (student.score || 0);
-        });
-    }
-
-    referees.forEach((ref) => {
-        const validTeams = getRefereeEligibleTeams(teams);
-        
-        let minMembers = Math.min(...validTeams.map(t => t.members.length));
-        let candidates = validTeams.filter(t => t.members.length === minMembers);
-        candidates.sort(() => Math.random() - 0.5); candidates.sort((a, b) => a.score - b.score);
-        candidates[0].members.push(ref); candidates[0].score += (ref.score || 0);
-    });
-
-    distribute(boys); 
-    distribute(girls);
-    distribute(unspecified);
-
-    teams.forEach(t => { t.members = t.members.map(m => ({ ...m, isKing: false })); t.score = 0; });
+    const teams = buildBalancedTeams(refereePlan.participants, numTeams);
 
     refereeRotation.teams = {};
     currentGagaTeams = teams;

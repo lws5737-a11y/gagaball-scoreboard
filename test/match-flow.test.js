@@ -1,3 +1,4 @@
+import { buildBalancedTeams, getTeamRefereePlan } from '../app-utils.js';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFile } from 'node:fs/promises';
@@ -16,7 +17,7 @@ test('class picker, participant actions, and roulette timer controls are wired i
     assert.match(script, /window\.startChampionsTournament = function\(\)/);
     assert.match(script, /getIndividualRefereeLimit\(classData\[currentClass\]\)/);
     assert.match(script, /limitSelectedReferees\(picked, available\.slice\(actualDrawCount\), refereeLimit\)/);
-    assert.match(script, /getRefereeEligibleTeams\(teams\)/);
+    assert.match(script, /buildBalancedTeams\(refereePlan\.participants, numTeams\)/);
     assert.match(script, /getTeamRefereePlan\(available, numTeams, refereeRotation\)/);
     assert.match(html, /id="team-referee-status"/);
     assert.match(script, /2팀전 예외: 모든 심판이 출전/);
@@ -45,4 +46,25 @@ test('class picker, participant actions, and roulette timer controls are wired i
     assert.match(script, /class="premium-score-btn minus"/);
     assert.match(script, /class="premium-score-btn plus"/);
     assert.match(css, /\.king-crown\s*\{[^}]*top:\s*-25%/);
+});
+
+test('team draws spread each point tier and keep referees available', () => {
+    for (const count of [2, 4, 6, 8]) {
+        for (let n = count; n <= 50; n++) {
+            const students = Array.from({ length: n }, (_, i) => ({ no: i + 1, attendance: true,
+                score: n - i, gender: i % 2 ? '남' : '여', isReferee: i < 2 }));
+            const plan = getTeamRefereePlan(students, count);
+            if (plan.participants.length < count) continue;
+            const teams = buildBalancedTeams(plan.participants, count);
+            const top = new Set(plan.participants.slice(0, count).map(s => s.no));
+            assert.ok(teams.every(t => t.members.filter(s => top.has(s.no)).length === 1));
+            const sizes = teams.map(t => t.members.length);
+            assert.ok(Math.max(...sizes) - Math.min(...sizes) <= 1);
+            assert.equal(new Set(teams.flatMap(t => t.members.map(s => s.no))).size, plan.participants.length);
+            for (let i = 0; i < count; i += 2) {
+                const playing = new Set([...teams[i].members, ...teams[i + 1].members].map(s => s.no));
+                assert.ok(students.some(s => s.isReferee && !playing.has(s.no)));
+            }
+        }
+    }
 });
