@@ -1010,3 +1010,12 @@ html[data-console='compact'] .timer-screen { background-image:none; background-c
     .rank-tied-place .rank-podium-avatar { position: static; transform: none; width: 60px; height: 60px; }
     .rank-tied-scene .rank-school-emblem { top: auto; bottom: 0; height: 32px; }
 }
+
+.rank-confetti-controls { display: flex; justify-content: flex-end; margin-bottom: .25rem; }
+.rank-confetti-toggle[aria-pressed="true"] { background: #ffefb0; color: #502f00; }
+.rank-confetti { position: fixed; inset: 0; overflow: hidden; pointer-events: none; z-index: 180; }
+.rank-confetti i { position: absolute; top: -14px; width: 6px; height: 11px; border-radius: 1px; animation: rank-confetti-fall 5s linear infinite; }
+@keyframes rank-confetti-fall {
+    from { transform: translate(0, 0) rotate(0deg); }
+    to { transform: translate(var(--drift), calc(100dvh + 24px)) rotate(460deg); }
+}

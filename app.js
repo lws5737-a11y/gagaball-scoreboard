@@ -798,32 +798,45 @@ window.showTab = function(tabName) {
 // ==========================================
 // 5. 가가볼 스코어보드 & 대진표
 // ==========================================
-function celebrateRanking(view) {
-    if (matchMedia('(prefers-reduced-motion: reduce)').matches || !view.querySelector('.rank-podium-scene')) return;
+let confettiEnabled = !matchMedia('(prefers-reduced-motion: reduce)').matches;
+
+function syncRankingConfetti() {
+    const view = document.getElementById('gaga-view-rank');
+    const button = view.querySelector('.rank-confetti-toggle');
+    const existing = view.querySelector('.rank-confetti');
+    if (button) {
+        button.textContent = confettiEnabled ? '컨페티 ON' : '컨페티 OFF';
+        button.setAttribute('aria-pressed', String(confettiEnabled));
+    }
+    if (!button || !confettiEnabled || !isRankingVisible()) {
+        existing?.remove();
+        return;
+    }
+    if (existing) return;
     const layer = document.createElement('div');
     layer.className = 'rank-confetti';
     layer.setAttribute('aria-hidden', 'true');
-    layer.style.cssText = 'position:absolute;inset:0 0 auto;height:min(48vh,360px);overflow:hidden;pointer-events:none;z-index:5';
-    view.append(layer);
     const colors = ['#f4b62e', '#ffe294', '#e75b79', '#4abdb8', '#7995e1'];
     for (let i = 0; i < 42; i++) {
         const piece = document.createElement('i');
-        piece.style.cssText = 'position:absolute;top:-16px;width:6px;height:11px;border-radius:1px';
         piece.style.left = ((i + Math.random()) * 100 / 42) + '%';
         piece.style.background = colors[i % colors.length];
+        piece.style.setProperty('--drift', Math.round(100 * Math.random() - 50) + 'px');
+        const duration = 4 + Math.random() * 3;
+        piece.style.animationDuration = duration + 's';
+        piece.style.animationDelay = -Math.random() * duration + 's';
         layer.append(piece);
-        const drift = Math.round(90 * Math.random() - 45);
-        piece.animate([
-            { transform: 'translateY(0) rotate(0deg)', opacity: 1 },
-            { transform: `translate(${drift}px, ${layer.clientHeight + 20}px) rotate(${240 + i * 13}deg)`, opacity: 0 }
-        ], { duration: 1800 + Math.random() * 800, delay: Math.random() * 450, easing: 'ease-in' });
     }
-    setTimeout(() => layer.remove(), 3100);
+    view.append(layer);
 }
+window.toggleRankingConfetti = () => {
+    confettiEnabled = !confettiEnabled;
+    syncRankingConfetti();
+};
+document.addEventListener('visibilitychange', syncRankingConfetti);
 
 window.switchGagaTab = function(tab) {
     const rankView = document.getElementById('gaga-view-rank');
-    const enteringRank = tab === 'rank' && rankView.classList.contains('hidden');
     if (tab !== 'rank') rankView.querySelector('.rank-confetti')?.remove();
     ['score', 'rank', 'team'].forEach(t => {
         document.getElementById(`gaga-view-${t}`).classList.add('hidden');
@@ -845,7 +858,6 @@ window.switchGagaTab = function(tab) {
     if(tab === 'score') window.renderGagaball();
     if(tab === 'rank') { 
         window.renderGagaRanking();
-        if (enteringRank) celebrateRanking(rankView);
     }
     if(tab === 'team') window.renderGagaTeamView();
     window.updateParticipantActions();
@@ -1124,6 +1136,7 @@ window.renderGagaRanking = function() {
         return `<div class="rank-tied-place">${group.map(createMobilePodiumCard).join('')}</div>`;
     }).join('');
     const podiumHTML = podium.length ? `
+        <div class="rank-confetti-controls"><button type="button" class="game-action secondary-action rank-confetti-toggle" aria-label="컨페티 효과" onclick="window.toggleRankingConfetti()"></button></div>
         <div class="rank-podium-scene ${hasSharedPlace ? 'rank-tied-scene' : ''}" role="group" aria-label="1~3위 시상대">
             <img src="images/gagaball-rank-podium.png" alt="" aria-hidden="true" class="rank-podium-art">
             ${hasSharedPlace ? sharedStage : podium.map(student => createStageStudent(student, student.rank)).join('')}
@@ -1145,6 +1158,7 @@ window.renderGagaRanking = function() {
             <div class="rank-page-viewport"><div id="rank-page-grid" class="rank-page-grid"></div></div>
         </section>` : '';
     container.innerHTML = podiumHTML + pagesHTML;
+    syncRankingConfetti();
     const grid = document.getElementById('rank-page-grid');
     if (grid) {
         const navTop = document.getElementById('tab-navigation').getBoundingClientRect().top;
