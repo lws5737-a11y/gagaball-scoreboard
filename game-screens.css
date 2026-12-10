@@ -220,3 +220,40 @@ html[data-console=compact] .picker-student img { display:none; }
 }
 .gagaball-comic-list button:hover, .gagaball-comic-list button:focus-visible { background:#fef3c7; }
 .gagaball-comic-list span { flex:none; color:#92400e; font-weight:800; }
+
+#timer-challenge-button { border-color:#fcd34d; background:#fbbf24; color:#422006; }
+#timer-challenge-button:disabled { opacity:.45; cursor:not-allowed; }
+#timer-challenge-panel {
+    position:absolute;
+    z-index:5;
+    top:50%;
+    left:50%;
+    transform:translate(-50%,-50%);
+    width:min(46rem, calc(100% - 2rem));
+    max-height:calc(100dvh - 2rem);
+    overflow:auto;
+    overscroll-behavior:contain;
+    box-shadow:0 0 0 100vmax rgb(15 23 42 / .78), 0 15px 50px rgb(15 23 42 / .65);
+}
+.challenge-panel {
+    padding:clamp(.8rem, 2.5vw, 1.5rem);
+    border:1px solid #cbd5e1;
+    border-radius:1rem;
+    background:#f8fafc;
+    color:#0f172a;
+    text-align:left;
+}
+.challenge-panel h2 { margin:.3rem 0 .6rem; font-size:clamp(1.3rem, 4vw, 2rem); font-weight:900; }
+.challenge-panel p, .challenge-panel label { display:block; margin:.55rem 0; }
+.challenge-clock { color:#92400e; font-weight:800; }
+.challenge-panel select { max-width:100%; margin:.25rem; padding:.5rem; border:1px solid #64748b; border-radius:.5rem; background:white; color:inherit; }
+.challenge-vote { min-width:0; margin:.6rem 0; padding:.5rem; border:1px solid #cbd5e1; border-radius:.6rem; }
+.challenge-vote legend { padding:0 .3rem; font-weight:800; }
+.challenge-teacher { border-color:#b45309; background:#fffbeb; }
+.challenge-actions { display:flex; flex-wrap:wrap; gap:.4rem; }
+.challenge-panel .challenge-button { min-height:40px; padding:.4rem .65rem; border:1px solid #94a3b8; border-radius:.5rem; background:#fff; color:#0f172a; font:inherit; font-weight:800; }
+.challenge-panel .challenge-button:hover:not(:disabled) { background:#e0f2fe; }
+.challenge-panel .challenge-button[aria-pressed="true"] { background:#1e3a8a; color:#fff; }
+.challenge-panel .challenge-button:focus-visible { outline:3px solid #2563eb; outline-offset:2px; }
+.challenge-panel .challenge-button:disabled { opacity:.45; cursor:not-allowed; }
+.challenge-result { display:block; margin-top:.4rem; color:#166534; }

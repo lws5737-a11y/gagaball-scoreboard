@@ -380,11 +380,13 @@ placeholder="엑셀에서 번호, 이름, 성별을 복사해 붙여넣으세요
         </div>
         <div class="timer-screen-controls">
             <button id="timer-pause-button" type="button" onclick="window.toggleGagaTimerPause()">⏸️ 일시정지</button>
+            <button id="timer-challenge-button" type="button" onclick="window.runGagaChallenge('open')">⚖️ 판정 챌린지</button>
             <button type="button" onclick="window.restartGagaTimer()">↺ 다시 시작</button>
             <button type="button" onclick="window.toggleGagaTimerFullscreen()">⛶ 전체 화면</button>
             <button type="button" onclick="window.closeGagaTimer()">✕ 닫기</button>
         </div>
     </div>
+    <section id="timer-challenge-panel" class="challenge-panel" role="dialog" aria-modal="true" aria-label="가가볼 판정 챌린지" hidden></section>
 </div>
 
 <div id="rouletteModal" class="gaga-modal-overlay" role="dialog" aria-modal="true" aria-labelledby="rouletteModalTitle" onclick="window.closeRouletteModal()">

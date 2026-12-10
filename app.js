@@ -4,6 +4,7 @@ import { doc, getDoc, runTransaction, onSnapshot } from "https://www.gstatic.com
 import { mergeSchoolState, validateBackup, timerPosition } from './state-sync.js';
 import { mountConsole } from './console.js';
 import { mountGameScreens } from './game-screens.js';
+import { bindChallengeControls, challengePanel, challengeTally, mergeChallengeLesson } from './challenge.js';
 import { readToggle, saveToggle, assignUniqueClassAvatars, pickAvatarStudents, confirmStudentAvatar, avatarPaths, buildRankingPages, escapeHTML, getCountdownState, rotateMatchReferee, getMatchReferees, getIndividualRefereeLimit, getRankingGridLayout, buildBalancedTeams, getTeamRefereePlan, isWantedMission, limitSelectedReferees, mergeStudent, normalizeClassName, sortParticipants, toggleTeamKingSelection, validateMissions } from './app-utils.js';
 
 // ==========================================
@@ -1876,6 +1877,89 @@ let activeTimerDuration = 0;
 let timerAnimationFrame = null;
 let lastTimerNumber = '';
 let timerModel = null;
+let challengeLesson = { startedAt: 0, used: [] };
+
+const timerChallengePanel = document.getElementById('timer-challenge-panel');
+function renderTimerChallenge() {
+    const review = timerModel?.challenge;
+    timerChallengePanel.hidden = !review;
+    if (review) {
+        const state = getCountdownState(timerPosition(timerModel), timerModel.duration);
+        const clock = state.phase === 'intro' ? '준비' : state.number + '초';
+        timerChallengePanel.innerHTML = '<p class="challenge-clock">타이머 정지 · <strong>' + clock + '</strong></p>'
+            + challengePanel(review, classData[currentClass] || [], challengeLesson);
+    } else {
+        timerChallengePanel.replaceChildren();
+    }
+    document.querySelector('#timerScreen .timer-screen-content').inert = !!review;
+}
+
+window.runGagaChallenge = function(action, studentNo, vote) {
+    if (!currentClass || !timerModel || window.gagaReadOnly || window.gagaRemoteRouletteBusy
+        || (window.gagaCanControl && !window.gagaCanControl())) return;
+    const review = timerModel.challenge;
+    const roster = classData[currentClass] || [];
+    let focus = null;
+
+    switch (action) {
+        case 'open':
+            if (review || timerPosition(timerModel) >= timerModel.duration + 3) return;
+            timerModel.challenge = { requester: null, referees: [], votes: {}, teacherVote: null, wasRunning: timerModel.running };
+            setGagaTimerRunning(false);
+            document.getElementById('timer-phase-label').textContent = '판정 검토 중';
+            focus = '[name="challenge-requester"]';
+            break;
+        case 'register': {
+            if (!review || review.requester) return;
+            const student = roster.find(item => Number(item.no) === studentNo && item.attendance);
+            if (!student || challengeLesson.used.includes(studentNo)) {
+                alert('이번 수업에 아직 요청하지 않은 참석 학생을 선택해주세요.');
+                return;
+            }
+            challengeLesson.used.push(studentNo);
+            review.requester = { no: studentNo, name: student.name };
+            review.referees = roster.filter(item => item.attendance && item.isReferee)
+                .map(item => ({ no: Number(item.no), name: item.name }));
+            focus = '[data-challenge-action="vote"], [data-challenge-action="teacher"]';
+            break;
+        }
+        case 'vote':
+            if (!review?.requester || !['uphold', 'overturn', 'unsure'].includes(vote)
+                || !review.referees.some(referee => referee.no === studentNo) || review.votes[studentNo] === vote) return;
+            review.votes[studentNo] = vote;
+            review.teacherVote = null;
+            focus = '[data-referee="' + studentNo + '"][data-vote="' + vote + '"]';
+            break;
+        case 'teacher':
+            if (!review?.requester || !['uphold', 'overturn'].includes(vote) || !challengeTally(review).tied) return;
+            review.teacherVote = vote;
+            focus = '[data-challenge-action="resume"]';
+            break;
+        case 'reset':
+            if (!review || review.requester || !confirm('이 학급의 새 수업을 시작하고 판정 챌린지 사용 기록을 초기화할까요?')) return;
+            challengeLesson = { startedAt: Math.max(Date.now(), challengeLesson.startedAt + 1), used: [] };
+            focus = '[name="challenge-requester"]';
+            break;
+        case 'cancel':
+        case 'resume':
+            if (!review) return;
+            if (action === 'cancel' && review.requester) return;
+            if (action === 'resume' && (!review.requester || !challengeTally(review).decision)) return;
+            delete timerModel.challenge;
+            setGagaTimerRunning(action === 'resume' || review.wasRunning);
+            break;
+        default:
+            return;
+    }
+
+    renderTimerChallenge();
+    if (!window.gagaCompact) {
+        if (focus) timerChallengePanel.querySelector(focus)?.focus();
+        else document.getElementById('timer-challenge-button').focus();
+    }
+    persistMatch();
+};
+bindChallengeControls(timerChallengePanel, window.runGagaChallenge);
 let pendingRemoteTimerStart = null;
 const timerAudioCache = new Map();
 function timerSoundPath(duration) {
@@ -1919,7 +2003,8 @@ function renderTimerScreen() {
     const displayKey = state.phase === 'intro' ? `lights-${state.startStage}` : display;
 
     screen.dataset.phase = state.phase;
-    phase.textContent = state.phase === 'intro' ? '시작 준비' : state.phase === 'done' ? '경기 종료!' : state.phase === 'final' ? '마지막 10초!' : '경기 중';
+    document.getElementById('timer-challenge-button').disabled = state.phase === 'done';
+    phase.textContent = timerModel.challenge ? '판정 검토 중' : state.phase === 'intro' ? '시작 준비' : state.phase === 'done' ? '경기 종료!' : state.phase === 'final' ? '마지막 10초!' : '경기 중';
     word.textContent = state.phase === 'intro' ? (state.startStage === 4 ? 'GO!' : 'START LIGHTS')
         : showGo ? '가가볼 시작!' : state.phase === 'final' ? finalTimerWords[state.number]
         : state.phase === 'done' ? 'TIME UP!' : 'GAGA BALL';
@@ -1957,7 +2042,7 @@ function renderTimerScreen() {
 }
 
 window.seekGagaTimer = function(value) {
-    if (!timerModel) return;
+    if (!timerModel || timerModel.challenge) return;
     const requestedTime = Number(value);
     if (!Number.isFinite(requestedTime)) return;
     pendingRemoteTimerStart = null;
@@ -1970,7 +2055,7 @@ window.seekGagaTimer = function(value) {
 };
 
 window.openGagaTimer = function(duration, { autoplay = true } = {}) {
-    if (duration !== 60 && duration !== 100) return;
+    if ((duration !== 60 && duration !== 100) || (timerModel?.challenge && !applyingMatch)) return;
     window.closeTimerSelectModal();
     window.closeGagaTimer(false);
     window.stopMP3('title');
@@ -2002,18 +2087,24 @@ window.openGagaTimer = function(duration, { autoplay = true } = {}) {
     });
 };
 
-window.toggleGagaTimerPause = function() {
-    if (!timerModel || timerPosition(timerModel) >= timerModel.duration + 3) return;
+function setGagaTimerRunning(running) {
     pendingRemoteTimerStart = null;
     const button = document.getElementById('timer-pause-button');
-    timerModel.position = timerPosition(timerModel); timerModel.startedAt = Date.now(); timerModel.running = !timerModel.running;
+    timerModel.position = timerPosition(timerModel);
+    timerModel.startedAt = Date.now();
+    timerModel.running = running;
     button.textContent = timerModel.running ? '⏸️ 일시정지' : '▶️ 계속';
     if (timerModel.running && !window.gagaRemoteMuted) activeTimerAudio?.play().catch(() => { document.getElementById('timer-audio-status').textContent = '무음 타이머로 진행 중'; });
     else activeTimerAudio?.pause();
+}
+
+window.toggleGagaTimerPause = function() {
+    if (!timerModel || timerModel.challenge || timerPosition(timerModel) >= timerModel.duration + 3) return;
+    setGagaTimerRunning(!timerModel.running);
 };
 
 window.restartGagaTimer = function() {
-    if (!activeTimerAudio) return;
+    if (!activeTimerAudio || timerModel?.challenge) return;
     pendingRemoteTimerStart = null;
     timerModel = { ...timerModel, id: crypto.randomUUID(), position: 0, startedAt: Date.now(), running: true };
     activeTimerAudio.pause();
@@ -2032,6 +2123,8 @@ window.toggleGagaTimerFullscreen = function() {
 };
 
 window.closeGagaTimer = function(resumeMusic = true) {
+    if (timerModel?.challenge && userId && !applyingMatch) return;
+    const wasReviewing = !!timerModel?.challenge;
     pendingRemoteTimerStart = null;
     timerModel = null;
     if (timerAnimationFrame) cancelAnimationFrame(timerAnimationFrame);
@@ -2045,6 +2138,7 @@ window.closeGagaTimer = function(resumeMusic = true) {
     }
     const screen = document.getElementById('timerScreen');
     if (screen) screen.style.display = 'none';
+    if (wasReviewing) renderTimerChallenge();
     if (document.fullscreenElement === screen) document.exitFullscreen().catch(() => {});
     if (resumeMusic) syncBackgroundMusic();
 };
@@ -2559,7 +2653,7 @@ function captureMatch() {
         wanted: numbers.filter((_, index) => cards[index].classList.contains('wanted-active')),
         drawOpen: document.getElementById('gagaDrawModal').style.display === 'flex',
         view: ['score', 'team', 'rank'].find(view => !document.getElementById(`gaga-view-${view}`).classList.contains('hidden')) || 'score',
-        timer: timerModel, volume: window.globalVolume, muted: window.isGlobalMuted, effect: presentationEffect,
+        timer: timerModel, challengeLesson, volume: window.globalVolume, muted: window.isGlobalMuted, effect: presentationEffect,
         roulette: { open: document.getElementById('rouletteModal').style.display === 'flex', spinning: isSpinning || remoteRouletteSpinning,
             rotation: currentRouletteRotation, type: currentMissionsType, missions: currentMissions,
             result: document.getElementById('roulette-result-summary').textContent } });
@@ -2575,6 +2669,7 @@ function restoreMatch(state, pause = false) {
     applyingMatch = true;
     try {
         if (currentClass !== state.className) window.selectClass(state.className);
+        challengeLesson = mergeChallengeLesson(challengeLesson, state.challengeLesson);
         refereeRotation = structuredClone(state.refereeRotation || { lastNo: null, individual: null, teams: {} });
         currentGagaTeams = structuredClone(state.teams || []);
         currentTeamMatchIndex = Number.isInteger(state.teamIndex) && state.teamIndex >= 0 && state.teamIndex < Math.ceil(currentGagaTeams.length / 2) ? state.teamIndex : -1;
@@ -2639,12 +2734,15 @@ function restoreMatch(state, pause = false) {
             let wantedTimer = structuredClone(state.timer);
             if (pause) { wantedTimer.position = timerPosition(wantedTimer); wantedTimer.running = false; }
             const newTimer = !timerModel || timerModel.id !== wantedTimer.id;
-            const startFromBeginning = newTimer && window.gagaFreshRemoteState && !window.gagaRemoteMuted && !pause && wantedTimer.running && wantedTimer.position === 0;
+            const startFromBeginning = newTimer && window.gagaFreshRemoteState && !window.gagaRemoteMuted && !pause
+                && !wantedTimer.challenge && wantedTimer.running && wantedTimer.position === 0;
             if (newTimer) window.openGagaTimer(wantedTimer.duration, { autoplay: false });
             const pending = pendingRemoteTimerStart;
             if (pending && pending.id === wantedTimer.id && pending.sourceStartedAt === wantedTimer.startedAt && wantedTimer.position === 0 && wantedTimer.running) wantedTimer = timerModel;
             else pendingRemoteTimerStart = null;
             timerModel = wantedTimer;
+            if (timerModel.challenge) timerModel.running = false;
+            renderTimerChallenge();
             if (startFromBeginning) {
                 pendingRemoteTimerStart = { id: timerModel.id, sourceStartedAt: timerModel.startedAt };
                 const request = pendingRemoteTimerStart, audio = activeTimerAudio;
@@ -2673,6 +2771,7 @@ function restoreMatch(state, pause = false) {
         window.isGlobalMuted = !!state.muted; applyGlobalVolume();
         refreshSchoolViews(); syncBackgroundMusic();
     } finally { applyingMatch = false; }
+    if (window.gagaReceivingMatch) persistMatch();
 }
 const trackedActions = ['toggleAttendance', 'changeGagaScore', 'addGagaTeamScore', 'assignSelectedReferees', 'resetAllScoresDB',
     'resetGagaDraw', 'deleteStudent', 'importFromExcel', 'executeGagaDraw', 'executeGagaTeams', 'startChampionsTournament'];
@@ -2698,11 +2797,19 @@ for (const name of ['toggleTeamKing', 'toggleWantedEffect', 'switchGagaTab', 'cl
 }
 const selectClassOriginal = window.selectClass;
 window.selectClass = function(name) {
-    if ((window.gagaReadOnly || window.gagaRemoteRouletteBusy) && !applyingMatch) return;
+    if ((window.gagaReadOnly || window.gagaRemoteRouletteBusy || timerModel?.challenge) && !applyingMatch) return;
+    const changed = name !== currentClass && classData[name];
     const previous = localStorage.getItem(`gaga-match-v1:${userId}:${name}`);
     selectClassOriginal(name);
     undoEntries = [];
-    if (!applyingMatch && previous) { try { restoreMatch(JSON.parse(previous), true); } catch {} }
+    if (changed) challengeLesson = { startedAt: 0, used: [] };
+    if (previous) {
+        try {
+            const state = JSON.parse(previous);
+            challengeLesson = mergeChallengeLesson(challengeLesson, state.challengeLesson);
+            if (!applyingMatch) restoreMatch(state, true);
+        } catch {}
+    }
     persistMatch();
 };
 mountConsole({
@@ -2752,6 +2859,8 @@ mountConsole({
     },
     act: (name, ...args) => {
         if (!currentClass && name !== 'selectClass') return;
+        if (name === 'challenge') return window.runGagaChallenge(...args);
+        if (timerModel?.challenge && !['toggleGlobalMute', 'setGlobalVolume'].includes(name)) return;
         if (name === 'openGagaTimer') window.closeRouletteModal(true);
         if (name === 'switchGagaTab') { window.closeGagaTimer(); window.closeGagaDrawModal(); window.closeRouletteModal(true); }
         if (name === 'draw') {

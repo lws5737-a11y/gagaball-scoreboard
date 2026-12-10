@@ -13,7 +13,7 @@ function setup(fresh = true) {
     const ctx = vm.createContext({state:{timer:{id:'remote',duration:60,position:0,startedAt:Date.now()-1800,running:true}},
         timerModel:null,pendingRemoteTimerStart:null,activeTimerAudio:audio,pause:false,structuredClone,timerPosition,
         window:{gagaFreshRemoteState:fresh,gagaRemoteMuted:false,openGagaTimer(){},closeGagaTimer(){}},
-        document:{getElementById:()=>({textContent:''})},timerAnimationFrame:null,renderTimerScreen(){},published:0,persistMatch(){ctx.published++;}});
+        document:{getElementById:()=>({textContent:''})},timerAnimationFrame:null,renderTimerScreen(){},renderTimerChallenge(){},published:0,persistMatch(){ctx.published++;}});
     return {ctx,audio,ready:async()=>{resolvePlay();await Promise.resolve();}};
 }
 test('fresh remote timer waits for audio and preserves its first signal despite network delay',async()=>{

@@ -1,6 +1,7 @@
 import { onSnapshot, runTransaction } from 'https://www.gstatic.com/firebasejs/11.6.1/firebase-firestore.js';
 import { escapeHTML as h, getCountdownState, getMatchReferees } from './app-utils.js';
 import { timerPosition, roomConnectionStatus, pruneTVRooms } from './state-sync.js';
+import { bindChallengeControls, challengePanel, mergeChallengeLesson } from './challenge.js';
 
 export function mountConsole(api) {
     const root = document.getElementById('console-root');
@@ -88,6 +89,10 @@ export function mountConsole(api) {
         const rosterRow = s => `<article class="console-student ${phone && s.gagaDrawn ? 'draw-complete' : ''}"><strong>${h(s.name)}</strong><small>${s.isReferee ? '심판 · ' : ''}${s.gagaDrawn ? '출전 완료' : '대기'}</small>${score(s)}${button(s.attendance ? '참석' : '불참', 'toggleAttendance', [s.no], `class="attendance ${phone ? 'phone-attendance' : ''} ${s.attendance ? '' : 'absent'}"`)}</article>`;
         let html = '';
         if (!state.currentClass) html = '<div class="console-empty">위에서 학급을 선택해주세요.<br>명단 관리는 기존 화면의 학급 설정에서 할 수 있습니다.</div>';
+        else if (state.match.timer?.challenge) html = `<section class="challenge-panel console-challenge">
+            <p class="challenge-clock">타이머 정지 · <strong id="console-timer-number">—</strong></p>
+            ${challengePanel(state.match.timer.challenge, students, state.match.challengeLesson)}
+        </section>`;
         else if (page === 'players') html = `<div class="console-section-heading"><h2>참가 선수</h2><span>${students.filter(s => s.attendance).length}명 참석</span></div>
           <div class="console-draw"><label>추첨 인원 <select id="console-count">${Array.from({length:10},(_,i)=>`<option ${i===7?'selected':''}>${i+1}</option>`).join('')}</select></label>${remaining}<div>${button('전체 추첨','draw',['all'])}${button('남학생','draw',['남'])}${button('여학생','draw',['여'])}</div></div>
           <div class="console-selection">${button('심판 임명','picker',['referee'])}${button('왕중왕전','picker',['champions'])}</div>
@@ -108,7 +113,7 @@ export function mountConsole(api) {
           const referee = eligible.find(s => Number(s.no) === assigned);
           const refereeLabel = '<p>⚖️ 경기 심판 · ' + (referee ? h(referee.name) : '체육쌤') + '</p>';
           const mission = state.match.view === 'team' ? state.match.teamMissions[`team-roulette-${focusedMatch * 2}`] || state.match.teamMissions.global : state.match.individualMission;
-          html = `<h2>${state.match.champions?'왕중왕전':teamGame?playingTeams.map(t=>`${t.id}팀`).join(' vs '):'개인전 진행'}</h2>${refereeLabel}<div class="console-timer"><span id="console-timer-state">준비</span><strong id="console-timer-number">—</strong><div>${button('60초','openGagaTimer',[60])}${button('100초','openGagaTimer',[100])}</div><div>${button('정지 / 계속','toggleGagaTimerPause')}${button('재시작','restartGagaTimer')}${button('종료','closeGagaTimer')}</div></div>
+          html = `<h2>${state.match.champions?'왕중왕전':teamGame?playingTeams.map(t=>`${t.id}팀`).join(' vs '):'개인전 진행'}</h2>${refereeLabel}<div class="console-timer"><span id="console-timer-state">준비</span><strong id="console-timer-number">—</strong><div>${button('60초','openGagaTimer',[60])}${button('100초','openGagaTimer',[100])}</div><div>${button('정지 / 계속','toggleGagaTimerPause')}${button('재시작','restartGagaTimer')}${button('종료','closeGagaTimer')}</div>${state.match.timer ? button('⚖️ 판정 챌린지','challenge',['open']) : ''}</div>
           <label class="console-volume">${mode === 'remote' ? 'TV 음량' : '음량'} <input id="console-volume" type="range" min="0" max="100" value="${Math.round(state.match.volume*100)}"></label>
           ${button(`${mode === 'remote' ? 'TV ' : ''}${state.match.muted ? '음소거 해제' : '음소거'}`, 'toggleGlobalMute', [], `aria-pressed="${!!state.match.muted}"`)}
           ${mission ? '' : button('미션 추첨','mission',[],state.busy?'disabled':'')}${state.busy?'<p>미션 추첨 중…</p>':''}${mission?`<aside class="console-mission"><b>${h(mission.text)}</b><p>${h(mission.desc)}</p></aside>`:''}
@@ -121,20 +126,25 @@ export function mountConsole(api) {
         if (html !== renderedPage && !editing) { $('console-page').innerHTML = html; renderedPage = html; }
         for (const [id,value] of Object.entries(values)) if ($(id) && value) $(id).value=value;
         root.querySelectorAll('nav button').forEach(btn => btn.setAttribute('aria-current', JSON.parse(btn.dataset.args)[0] === page ? 'page' : 'false'));
-        root.querySelector('[data-action="undo"]').disabled = !state.undo;
-        $('console-class').disabled = !!controlError() || state.busy;
+        root.querySelector('[data-action="undo"]').disabled = !state.undo || !!state.match.timer?.challenge;
+        $('console-class').disabled = !!controlError() || state.busy || !!state.match.timer?.challenge;
         if (controlError() || state.busy) $('console-page').querySelectorAll('button,input,select').forEach(el=>el.disabled=true);
-        else $('console-page').querySelectorAll('button,input,select').forEach(el => { el.disabled = false; });
+        else $('console-page').querySelectorAll('button,input,select').forEach(el => {
+            el.disabled = el.matches('[data-challenge-action]') && el.dataset.unavailable === 'true';
+        });
         // Keep controls whose prerequisites are not met disabled after reconnecting.
         $('console-page').querySelectorAll('[data-action="focus"]').forEach(el => el.disabled ||= state.match.teams.length < 2);
         tick();
     }
     function tick() {
-        const timer = api.get().match.timer;
         if (!$('console-timer-number')) return;
+        const { match, busy } = api.get();
+        const timer = match.timer;
         const state = timer ? getCountdownState(timerPosition(timer),timer.duration) : null;
         $('console-timer-number').textContent = state ? state.phase==='intro'?'준비':state.number : '—';
-        $('console-timer-state').textContent = !timer?'시간 선택':state.phase==='done'?'경기 종료':timer.running?'경기 중':'일시정지';
+        if ($('console-timer-state')) $('console-timer-state').textContent = !timer?'시간 선택':state.phase==='done'?'경기 종료':timer.running?'경기 중':'일시정지';
+        const challenge = $('console-page').querySelector('[data-action="challenge"]');
+        if (challenge) challenge.disabled = state?.phase === 'done' || !!controlError() || busy;
     }
     function download(value, name) {
         if (!value) { message='저장된 백업이 없습니다.'; render(); return; }
@@ -295,7 +305,10 @@ export function mountConsole(api) {
         try {const committed=await editRoom(current=>{
             if(!current||current.owner!==api.get().userId||current.expiresAt<Date.now()
                 || (publishingRole==='tv' ? current.tv!==client : current.controller!==client))throw new Error('제어 연결이 해제되었습니다.');
-            return {...current,state,focus,seq:current.seq+1,writer:client,[publishingRole==='tv'?'tvAlive':'controllerAlive']:Date.now()};
+            const next = current.state?.className === state.className
+                ? { ...state, challengeLesson: mergeChallengeLesson(state.challengeLesson, current.state.challengeLesson) }
+                : state;
+            return {...current,state:next,focus,seq:current.seq+1,writer:client,[publishingRole==='tv'?'tvAlive':'controllerAlive']:Date.now()};
         });if(roomCode===code)lastApplied=Math.max(lastApplied,committed.seq);message='';}catch(error){failed=true;if(roomCode===code)queuedState=queuedState||state;message=`화면 전송 대기 · 재시도 중: ${error.message}`;render();}
         finally{sending=false;if(queuedState&&roomCode===code){clearTimeout(publishTimer);publishTimer=setTimeout(publish,failed?3000:120);}else if(roomCode===code)applyReceivedState();}
     }
@@ -359,6 +372,9 @@ export function mountConsole(api) {
         else api.act(name,...args);
         queuePublish();render();
     }
+    bindChallengeControls(root, (...args) => {
+        action('challenge', args).catch(error => { message = error.message; render(); });
+    });
     root.addEventListener('click',event=>{const target=event.target.closest('[data-action]');if(!target)return;action(target.dataset.action,JSON.parse(target.dataset.args||'[]')).catch(error=>{message=error.message;render();});});
     window.addEventListener('gaga-player-picked', event => { if(event.detail === 'champions')page='game'; queuePublish();render(); });
     root.addEventListener('change',async event=>{

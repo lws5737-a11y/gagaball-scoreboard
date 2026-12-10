@@ -2,6 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import vm from 'node:vm';
 import { readFile } from 'node:fs/promises';
+import { mergeChallengeLesson } from '../challenge.js';
 const source = await readFile(new URL('../console.js', import.meta.url), 'utf8');
 function setup(role) {
     let restores = 0, writes = 0;
@@ -9,7 +10,7 @@ function setup(role) {
     const ctx = vm.createContext({
         role, client: role, roomCode: 'CODE2222', window: {}, lastApplied: 0,
         pendingRestore: null, restoringConnection: false, sending: false, queuedState: null,
-        focusedMatch: 0, publishTimer: null, message: '',
+        focusedMatch: 0, publishTimer: null, message: '', mergeChallengeLesson,
         room: { owner: 'teacher', tv: 'tv', controller: 'controller', seq: 1, writer: 'peer', state, expiresAt: Date.now()+60000 },
         api: { get: () => ({ userId: 'teacher', classes: ['A'], match: state }), restoreMatch() { restores++; ctx.queuePublish(); ctx.applyReceivedState(); } },
         focusTV() {}, render() {}, clearTimeout() {}, setTimeout() {},
