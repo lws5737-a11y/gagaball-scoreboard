@@ -1,4 +1,4 @@
-import { escapeHTML as h, sortParticipants } from './app-utils.js';
+import { escapeHTML as h, readToggle, saveToggle, sortParticipants } from './app-utils.js';
 
 export function nextTeamScroll(top, min, max, direction, elapsed) {
     const next = Math.max(min, Math.min(max, top + direction * Math.min(elapsed, 100) * (direction > 0 ? 0.11 : 0.16)));
@@ -70,13 +70,18 @@ export function mountGameScreens(api) {
         }
     });
 
-    let enabled = !matchMedia('(prefers-reduced-motion: reduce)').matches;
-    let scoreEnabled = false;
+    let enabled = readToggle('gaga-team-scroll', !matchMedia('(prefers-reduced-motion: reduce)').matches);
+    let scoreEnabled = readToggle('gaga-score-scroll', false);
     const scoreToggle = document.getElementById('score-scroll-toggle');
-    scoreToggle.addEventListener('click', () => {
-        scoreEnabled = !scoreEnabled;
+    function labelScoreScroll() {
         scoreToggle.textContent = scoreEnabled ? '자동 스크롤 켜짐' : '자동 스크롤 꺼짐';
         scoreToggle.setAttribute('aria-pressed', String(scoreEnabled));
+    }
+    labelScoreScroll();
+    scoreToggle.addEventListener('click', () => {
+        scoreEnabled = !scoreEnabled;
+        saveToggle('gaga-score-scroll', scoreEnabled);
+        labelScoreScroll();
         idleUntil = performance.now() + 3000;
         scrollTarget = null;
         direction = 1;
@@ -84,7 +89,7 @@ export function mountGameScreens(api) {
     let idleUntil = performance.now() + 3000, previous = 0, direction = 1, scrollTarget = null;
     const toggle = document.getElementById('team-scroll-toggle');
     const label = () => { toggle.textContent = enabled ? '자동 스크롤 켜짐' : '자동 스크롤 꺼짐'; toggle.setAttribute('aria-pressed', String(enabled)); };
-    window.toggleTeamAutoScroll = () => { enabled = !enabled; idleUntil = performance.now() + 3000; scrollTarget = null; label(); };
+    window.toggleTeamAutoScroll = () => { enabled = !enabled; saveToggle('gaga-team-scroll', enabled); idleUntil = performance.now() + 3000; scrollTarget = null; label(); };
     label();
     for (const type of ['wheel', 'touchstart', 'pointerdown', 'keydown', 'focusin']) document.addEventListener(type, () => { idleUntil = performance.now() + 3000; scrollTarget = null; }, { passive: true });
     function tick(now) {

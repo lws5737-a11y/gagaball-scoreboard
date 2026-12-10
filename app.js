@@ -4,7 +4,7 @@ import { doc, getDoc, runTransaction, onSnapshot } from "https://www.gstatic.com
 import { mergeSchoolState, validateBackup, timerPosition } from './state-sync.js';
 import { mountConsole } from './console.js';
 import { mountGameScreens } from './game-screens.js';
-import { assignUniqueClassAvatars, pickAvatarStudents, confirmStudentAvatar, avatarPaths, buildRankingPages, escapeHTML, getCountdownState, getRefereeQueue, rotateMatchReferee, getMatchReferees, getIndividualRefereeLimit, getRankingGridLayout, getRefereeEligibleTeams, getTeamRefereePlan, isWantedMission, limitSelectedReferees, mergeStudent, normalizeClassName, sortParticipants, toggleTeamKingSelection, validateMissions } from './app-utils.js';
+import { readToggle, saveToggle, assignUniqueClassAvatars, pickAvatarStudents, confirmStudentAvatar, avatarPaths, buildRankingPages, escapeHTML, getCountdownState, getRefereeQueue, rotateMatchReferee, getMatchReferees, getIndividualRefereeLimit, getRankingGridLayout, getRefereeEligibleTeams, getTeamRefereePlan, isWantedMission, limitSelectedReferees, mergeStudent, normalizeClassName, sortParticipants, toggleTeamKingSelection, validateMissions } from './app-utils.js';
 
 // ==========================================
 // 1. 오디오 통합 관리 (MP3 + Web Audio API)
@@ -798,7 +798,7 @@ window.showTab = function(tabName) {
 // ==========================================
 // 5. 가가볼 스코어보드 & 대진표
 // ==========================================
-let confettiEnabled = !matchMedia('(prefers-reduced-motion: reduce)').matches;
+let confettiEnabled = readToggle('gaga-confetti', !matchMedia('(prefers-reduced-motion: reduce)').matches);
 
 function syncRankingConfetti() {
     const view = document.getElementById('gaga-view-rank');
@@ -831,6 +831,7 @@ function syncRankingConfetti() {
 }
 window.toggleRankingConfetti = () => {
     confettiEnabled = !confettiEnabled;
+    saveToggle('gaga-confetti', confettiEnabled);
     syncRankingConfetti();
 };
 document.addEventListener('visibilitychange', syncRankingConfetti);
