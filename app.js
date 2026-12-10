@@ -18,7 +18,6 @@ let currentDrawIsChampions = false;
 const audioFiles = {
     title: new Audio('sound/title-theme.mp3'),
     anthem: new Audio('sound/hall-of-fame-theme.mp3'),
-    waiting: new Audio('sound/starbound-path.mp3'),
     tadaa: new Audio('sound/tadaa01.mp3'),
     spinner: new Audio('sound/spinner01.mp3'),
     fanfare: new Audio('sound/fanfare.mp3'),
@@ -26,23 +25,22 @@ const audioFiles = {
 };
 audioFiles.title.loop = true;
 audioFiles.anthem.loop = true;
-audioFiles.waiting.loop = true;
 Object.values(audioFiles).forEach(audio => { audio.preload = 'none'; });
 const WAITING_BGM_GAIN = 0.3;
 const WAITING_EFFECT_GAIN = 0.35;
 
-function updateWaitingVolume() {
-    audioFiles.waiting.volume = getAudioVolume('waiting');
+function updateTitleVolume() {
+    audioFiles.title.volume = getAudioVolume('title');
 }
 
 for (const key of ['spinner', 'fanfare', 'goodresult']) {
     for (const event of ['play', 'pause', 'ended', 'error']) {
-        audioFiles[key].addEventListener(event, updateWaitingVolume);
+        audioFiles[key].addEventListener(event, updateTitleVolume);
     }
 }
 
 function getAudioVolume(key) {
-    if (key !== 'waiting') return window.globalVolume;
+    if (key !== 'title' || !document.getElementById('class-selection-screen').classList.contains('hidden')) return window.globalVolume;
     const revealing = document.getElementById('event-loading-overlay');
     const ducked = document.getElementById('rouletteModal')?.style.display === 'flex'
         || (revealing && !revealing.classList.contains('hidden'))
@@ -51,7 +49,7 @@ function getAudioVolume(key) {
 }
 
 window.playMP3 = function(key) {
-    if (window.gagaPhoneBgmOff && (key === 'title' || key === 'anthem' || key === 'waiting')) return;
+    if (window.gagaPhoneBgmOff && (key === 'title' || key === 'anthem')) return;
     if (window.isGlobalMuted || window.gagaRemoteMuted) return;
     if (audioFiles[key]) {
         audioFiles[key].volume = getAudioVolume(key);
@@ -82,9 +80,9 @@ function syncBackgroundMusic() {
     } else if (!app.classList.contains('hidden') && currentTab === 'gagaball'
         && timer.style.display !== 'block'
         && (draw.style.display !== 'flex' || !currentDrawIsChampions)) {
-        track = document.getElementById('gaga-view-rank').classList.contains('hidden') ? 'waiting' : 'anthem';
+        track = document.getElementById('gaga-view-rank').classList.contains('hidden') ? 'title' : 'anthem';
     }
-    for (const key of ['title', 'anthem', 'waiting']) {
+    for (const key of ['title', 'anthem']) {
         if (key !== track || window.isGlobalMuted || window.gagaPhoneBgmOff) window.stopMP3(key);
         else window.playMP3(key);
     }
@@ -475,7 +473,6 @@ if (auth && db) {
             if(unsubscribeSnapshot) { unsubscribeSnapshot(); unsubscribeSnapshot = null; }
             window.stopMP3('title');
             window.stopMP3('anthem');
-            window.stopMP3('waiting');
             document.getElementById('login-screen').classList.remove('hidden');
             document.getElementById('app-container').classList.add('hidden');
             document.getElementById('class-selection-screen').classList.add('hidden');
@@ -652,7 +649,6 @@ window.openClassSelection = function() {
     if (screen.classList.contains('hidden')) {
         window.stopMP3('title');
         window.stopMP3('anthem');
-        window.stopMP3('waiting');
         window.closeStartupClassPanel();
         document.getElementById('title-audio-toggle').classList.add('hidden');
         document.getElementById('title-volume-slider').classList.add('hidden');
@@ -733,9 +729,6 @@ window.selectClass = function(className) {
     currentGagaRefereeWarning = false;
     individualMissionResult = null;
     teamMissionResults = {};
-    window.stopMP3('title');
-    window.stopMP3('anthem');
-    window.stopMP3('waiting');
     
     document.getElementById('class-selection-screen').classList.add('hidden');
     document.getElementById('class-selection-screen').classList.remove('flex');
@@ -1285,7 +1278,6 @@ window.startChampionsTournament = function() {
     currentDrawIsChampions = true;
     window.stopMP3('title');
     window.stopMP3('anthem');
-    window.stopMP3('waiting');
 
     document.getElementById('gagaDrawMainTitle').innerText = "👑 왕중왕전 👑";
     document.getElementById('gagaDrawMainTitle').className = "text-5xl sm:text-7xl font-black text-purple-600 mb-4 font-jua drop-shadow-[0_5px_5px_rgba(0,0,0,0.8)] shrink-0 text-center";
@@ -1980,7 +1972,6 @@ window.openGagaTimer = function(duration, { autoplay = true } = {}) {
     window.closeGagaTimer(false);
     window.stopMP3('title');
     window.stopMP3('anthem');
-    window.stopMP3('waiting');
     activeTimerDuration = duration;
     timerModel = { id: crypto.randomUUID(), duration, position: 0, startedAt: Date.now(), running: autoplay, champions: currentDrawIsChampions };
     const path = timerSoundPath(duration);
