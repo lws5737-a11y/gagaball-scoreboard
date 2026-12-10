@@ -26,7 +26,7 @@ export function mountConsole(api) {
         <button type="button" id="phone-bgm"></button>${button('소리 켜고 시작', 'unlock')}${button('전체 화면', 'fullscreen')}
         <div class="console-backups">${button('학급 백업 내려받기', 'backup')}${button('직전 안전 백업', 'safety')}${button('미저장 임시본 내려받기', 'draft')}${button('서버 기록 다시 불러오기', 'reloadCloud')}
         <label class="console-file">백업 복원<input id="console-import" type="file" accept="application/json,.json"></label></div>
-        ${button('닫기', 'settings')}</section>
+        </section>
       <main id="teacher-console" hidden>
         <header><p class="console-eyebrow">DONGSAN · TEACHER</p><h1>가가볼 콜로세움</h1>
           <div class="console-topline"><label>학급 <select id="console-class"><option value="">학급 선택</option></select></label><span id="console-save" role="status"></span></div>
@@ -332,9 +332,8 @@ export function mountConsole(api) {
     }
     async function action(name,args) {
         message='';
-        if(['page','settings','backup','safety','draft','retry','reloadCloud','unlock','host','join','disconnect','cleanupRooms','fullscreen','clear'].includes(name)) {
+        if(['page','backup','safety','draft','retry','reloadCloud','unlock','host','join','disconnect','cleanupRooms','fullscreen','clear'].includes(name)) {
             if(name==='page')page=args[0];
-            if(name==='settings')settings($('console-settings').hidden);
             if(name==='clear')selected.clear();
             if(name==='backup')download(api.backup(),'gagaball-backup.json');
             if(name==='safety')download(api.safetyBackup(),'gagaball-safety-backup.json');
@@ -375,6 +374,16 @@ export function mountConsole(api) {
     });
     root.addEventListener('input',event=>{if(event.target.id==='console-volume' && window.gagaCanControl()){api.act('setGlobalVolume',event.target.value);queuePublish();}});
     root.addEventListener('focusout',()=>setTimeout(render,0));
+    document.addEventListener('click', event => {
+        const panel = $('console-settings');
+        if (!panel.hidden && !panel.contains(event.target) && !$('console-toggle').contains(event.target)) settings(false);
+    }, true);
+    document.addEventListener('keydown', event => {
+        if (event.key === 'Escape' && !$('console-settings').hidden) {
+            settings(false);
+            $('console-toggle').focus();
+        }
+    });
     $('console-toggle').onclick=()=>settings($('console-settings').hidden);
     window.addEventListener('gaga-state',()=>{applyReceivedState();render();focusTV(focusedMatch);if(role==='controller'&&!room?.state?.className)queuePublish();});window.addEventListener('gaga-sync',()=>{$('console-save').textContent=window.gagaSyncStatus;});
     window.addEventListener('gaga-match',()=>{if(document.activeElement?.id!=='console-volume')render();queuePublish();});
