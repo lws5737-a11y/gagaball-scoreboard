@@ -263,4 +263,26 @@ html[data-console=compact] .picker-student img { display:none; }
 .challenge-panel .challenge-button[aria-pressed="true"] { background:#1e3a8a; color:#fff; }
 .challenge-panel .challenge-button:focus-visible { outline:3px solid #2563eb; outline-offset:2px; }
 .challenge-panel .challenge-button:disabled { opacity:.45; cursor:not-allowed; }
-.challenge-result { display:block; margin-top:.4rem; color:#166534; }
+.challenge-result {
+    display:grid;
+    justify-items:center;
+    gap:.35rem;
+    margin:.65rem 0 .9rem;
+    padding:clamp(.65rem, 2vw, 1.35rem);
+    border:2px solid #fecaca;
+    border-radius:.85rem;
+    background:linear-gradient(155deg,#991b1b,#450a0a);
+    color:#fff;
+    text-align:center;
+    font-size:clamp(.9rem, 2vw, 1.2rem);
+    font-weight:800;
+}
+.challenge-result[data-decision="noOut"] {
+    border-color:#bae6fd;
+    background:linear-gradient(155deg,#075985,#082f49);
+}
+.challenge-result strong {
+    font-size:clamp(2.7rem, 7vw, 5.5rem);
+    line-height:1.05;
+    font-weight:900;
+}

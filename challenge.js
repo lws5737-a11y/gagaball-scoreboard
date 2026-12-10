@@ -64,11 +64,13 @@ export function challengePanel(review, students, lesson) {
         cards.push(avatarButton({ no: '', name: '교사', customAvatar: 'images/pe-teacher.webp' }, 'teacher',
             labels[review.teacherVote] || '미입력', { vote: review.teacherVote || '' }));
     }
-    return heading + `<p>요청 학생 · <strong>${escapeHTML(review.requester.name)}</strong></p>
+    const count = `아웃 ${tally.out}표 · 노아웃 ${tally.noOut}표`;
+    const result = tally.decision ? `<div class="challenge-result" data-decision="${tally.decision}" role="status">
+        <span>최종 판정</span><strong>${labels[tally.decision]}</strong><span>${count}</span></div>` : '';
+    return heading + result + `<p>요청 학생 · <strong>${escapeHTML(review.requester.name)}</strong></p>
         <p>아바타를 누르면 아웃과 노아웃이 번갈아 표시됩니다.</p>
         <div class="challenge-avatar-grid">${cards.join('')}</div>
-        <p role="status">아웃 ${tally.out}표 · 노아웃 ${tally.noOut}표
-        ${tally.decision ? '<strong class="challenge-result">최종 판정 · ' + labels[tally.decision] + '</strong>' : ''}</p>
+        ${tally.decision ? '' : `<p role="status">${count}</p>`}
         <div class="challenge-actions">${actionButton('경기 재개', 'resume', tally.decision ? '' : 'disabled data-unavailable="true"')}</div>`;
 }
 

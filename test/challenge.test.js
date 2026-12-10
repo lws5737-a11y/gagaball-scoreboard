@@ -25,6 +25,21 @@ test('the teacher votes alone with no student referees and taps alternate betwee
     assert.equal(challengeTally(review).decision, 'noOut');
 });
 
+test('the result banner and resume control follow the final tally, including a corrected vote', () => {
+    const review = { requester: { name: '선수' }, referees: [{ no: 1 }, { no: 2 }],
+        votes: { 1: 'out', 2: 'noOut' }, teacherVote: null };
+    const lesson = { used: [] };
+    const waiting = challengePanel(review, [], lesson);
+    assert.doesNotMatch(waiting, /class="challenge-result"/);
+    assert.match(waiting, /data-challenge-action="resume" disabled/);
+    review.teacherVote = 'out';
+    const decided = challengePanel(review, [], lesson);
+    assert.match(decided, /class="challenge-result" data-decision="out" role="status">\s*<span>최종 판정<\/span><strong>아웃<\/strong>/);
+    assert.doesNotMatch(decided, /data-challenge-action="resume" disabled/);
+    review.teacherVote = 'noOut';
+    assert.match(challengePanel(review, [], lesson), /data-decision="noOut"[^>]*>\s*<span>최종 판정<\/span><strong>노아웃<\/strong>/);
+});
+
 test('only attending match participants appear and used request avatars are disabled', () => {
     const students = [
         { no: 1, name: '참가 학생', attendance: true, customAvatar: 'images/player.webp' },

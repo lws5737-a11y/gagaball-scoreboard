@@ -25,7 +25,9 @@ const audioFiles = {
     goodresult: new Audio('sound/goodresult.mp3'),
     challengeHold: new Audio('sound/challenge-hold.mp3'),
     challengeOut: new Audio('sound/challenge-out.mp3'),
-    challengeNoOut: new Audio('sound/challenge-no-out.mp3')
+    challengeNoOut: new Audio('sound/challenge-no-out.mp3'),
+    challengeFinalOut: new Audio('sound/challenge-final-out.mp3'),
+    challengeFinalNoOut: new Audio('sound/challenge-final-no-out.mp3')
 };
 audioFiles.title.loop = true;
 audioFiles.anthem.loop = true;
@@ -1882,14 +1884,36 @@ let lastTimerNumber = '';
 let timerModel = null;
 let challengeLesson = { startedAt: 0, used: [] };
 const challengeVoiceKeys = { hold: 'challengeHold', out: 'challengeOut', noOut: 'challengeNoOut' };
+const finalChallengeVoiceKeys = { out: 'challengeFinalOut', noOut: 'challengeFinalNoOut' };
+const challengeAudioKeys = [...Object.values(challengeVoiceKeys), ...Object.values(finalChallengeVoiceKeys)];
 let lastChallengeCueId = null;
+let lastChallengeAnnouncementId = null;
 
 function syncChallengeCue(cue, audible) {
     if (!cue?.id || cue.id === lastChallengeCueId) return;
     lastChallengeCueId = cue.id;
-    if (!audible || window.gagaRemoteMuted || window.isGlobalMuted || !Object.hasOwn(challengeVoiceKeys, cue.kind)) return;
-    for (const key of Object.values(challengeVoiceKeys)) window.stopMP3(key);
-    window.playMP3(challengeVoiceKeys[cue.kind]);
+    for (const key of challengeAudioKeys) {
+        audioFiles[key].onended = null;
+        window.stopMP3(key);
+    }
+    if (!audible || window.gagaRemoteMuted || window.isGlobalMuted || !Object.hasOwn(challengeVoiceKeys, cue.kind)) {
+        if (cue.announcementId) lastChallengeAnnouncementId = cue.announcementId;
+        return;
+    }
+    const voice = challengeVoiceKeys[cue.kind];
+    if (cue.announcementId && cue.announcementId !== lastChallengeAnnouncementId
+        && Object.hasOwn(finalChallengeVoiceKeys, cue.decision)) {
+        const announcement = finalChallengeVoiceKeys[cue.decision];
+        audioFiles[voice].onended = () => {
+            if (window.gagaRemoteMuted || window.isGlobalMuted) {
+                lastChallengeAnnouncementId = cue.announcementId;
+                return;
+            }
+            audioFiles[announcement].onended = () => { lastChallengeAnnouncementId = cue.announcementId; };
+            window.playMP3(announcement);
+        };
+    }
+    window.playMP3(voice);
 }
 
 const timerChallengePanel = document.getElementById('timer-challenge-panel');
@@ -1908,10 +1932,13 @@ function renderTimerChallenge() {
     const review = timerModel?.challenge;
     timerChallengePanel.hidden = !review;
     if (review) {
+        const previousDecision = timerChallengePanel.querySelector('.challenge-result')?.dataset.decision;
         const state = getCountdownState(timerPosition(timerModel), timerModel.duration);
         const clock = state.phase === 'intro' ? '준비' : state.number + '초';
         timerChallengePanel.innerHTML = '<p class="challenge-clock">타이머 정지 · <strong>' + clock + '</strong></p>'
             + challengePanel(review, classData[currentClass] || [], challengeLesson);
+        const decision = timerChallengePanel.querySelector('.challenge-result')?.dataset.decision;
+        if (decision && decision !== previousDecision) timerChallengePanel.scrollTop = 0;
     } else {
         timerChallengePanel.replaceChildren();
     }
@@ -1922,6 +1949,7 @@ window.runGagaChallenge = function(action, studentNo) {
     if (!currentClass || !timerModel || window.gagaReadOnly || window.gagaRemoteRouletteBusy
         || (window.gagaCanControl && !window.gagaCanControl())) return;
     const review = timerModel.challenge;
+    const previousDecision = review?.requester ? challengeTally(review).decision : null;
     const roster = classData[currentClass] || [];
     let focus = null;
     let cue = null;
@@ -1979,13 +2007,16 @@ window.runGagaChallenge = function(action, studentNo) {
             return;
     }
 
+    const decision = review?.requester ? challengeTally(review).decision : null;
+    const changedDecision = decision !== previousDecision ? decision : null;
     if (cue) {
-        timerModel.challengeCue = { id: crypto.randomUUID(), kind: cue };
+        const announcementId = changedDecision ? crypto.randomUUID() : timerModel.challengeCue?.announcementId;
+        timerModel.challengeCue = { id: crypto.randomUUID(), kind: cue, decision, announcementId: decision ? announcementId || null : null };
         syncChallengeCue(timerModel.challengeCue, true);
     }
     renderTimerChallenge();
     if (!window.gagaCompact) {
-        if (focus) timerChallengePanel.querySelector(focus)?.focus();
+        if (focus) timerChallengePanel.querySelector(focus)?.focus({ preventScroll: !!changedDecision });
         else document.getElementById('timer-challenge-button').focus();
     }
     persistMatch();
@@ -2000,7 +2031,7 @@ function timerSoundPath(duration) {
 }
 function prepareTimerAudio() {
     if (window.gagaRemoteMuted) return;
-    for (const key of ['spinner', 'goodresult', ...Object.values(challengeVoiceKeys)]) audioFiles[key].preload = 'auto';
+    for (const key of ['spinner', 'goodresult', ...challengeAudioKeys]) audioFiles[key].preload = 'auto';
     for (const duration of [60, 100]) {
         const path = timerSoundPath(duration);
         if (!timerAudioCache.has(path)) { const audio = new Audio(path); audio.preload = 'auto'; timerAudioCache.set(path, audio); }
@@ -2138,6 +2169,7 @@ window.restartGagaTimer = function() {
     if (!activeTimerAudio || timerModel?.challenge) return;
     pendingRemoteTimerStart = null;
     timerModel = { ...timerModel, id: crypto.randomUUID(), position: 0, startedAt: Date.now(), running: true };
+    delete timerModel.challengeCue;
     activeTimerAudio.pause();
     activeTimerAudio.currentTime = 0;
     lastTimerNumber = '';
@@ -2800,12 +2832,10 @@ function restoreMatch(state, pause = false) {
             document.getElementById('timer-pause-button').textContent = timerModel.running ? '⏸️ 일시정지' : '▶️ 계속';
             if (timerAnimationFrame) cancelAnimationFrame(timerAnimationFrame);
             renderTimerScreen();
-            if (timerModel.challenge && timerModel.challengeCue) {
-                syncChallengeCue(timerModel.challengeCue, window.gagaFreshRemoteState && !pause);
-            }
         } else if (timerModel) window.closeGagaTimer();
         if (Number.isFinite(state.volume)) window.globalVolume = state.volume;
         window.isGlobalMuted = !!state.muted; applyGlobalVolume();
+        syncChallengeCue(timerModel?.challengeCue, window.gagaFreshRemoteState && !pause);
         refreshSchoolViews(); syncBackgroundMusic();
     } finally { applyingMatch = false; }
     if (window.gagaReceivingMatch) persistMatch();
