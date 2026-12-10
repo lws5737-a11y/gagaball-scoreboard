@@ -1019,3 +1019,18 @@ html[data-console='compact'] .timer-screen { background-image:none; background-c
     from { transform: translate(0, 0) rotate(0deg); }
     to { transform: translate(var(--drift), calc(100dvh + 24px)) rotate(460deg); }
 }
+
+/* Keep the VS artwork visible while the individual clock runs. */
+@media (orientation: landscape) and (min-width: 601px) {
+    html:not([data-console='compact']) .timer-screen[data-match-mode='individual'] .timer-screen-center {
+        align-self: flex-start;
+        width: min(31vw, 390px);
+        margin: auto 0;
+        padding: 8px clamp(8px, 1vw, 16px);
+        background: rgba(12, 19, 37, .56);
+        backdrop-filter: none;
+        text-shadow: 0 1px 4px #101827;
+    }
+    .timer-screen[data-match-mode='individual'] .timer-main-number { font-size: clamp(3rem, min(8vw, 14vh), 8rem); }
+    .timer-screen[data-match-mode='individual'] .timer-race-lights { font-size: clamp(1.8rem, 4vw, 4rem); min-height: 1.25em; gap: .15em; }
+}

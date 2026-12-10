@@ -4,7 +4,7 @@ import { doc, getDoc, runTransaction, onSnapshot } from "https://www.gstatic.com
 import { mergeSchoolState, validateBackup, timerPosition } from './state-sync.js';
 import { mountConsole } from './console.js';
 import { mountGameScreens } from './game-screens.js';
-import { readToggle, saveToggle, assignUniqueClassAvatars, pickAvatarStudents, confirmStudentAvatar, avatarPaths, buildRankingPages, escapeHTML, getCountdownState, getRefereeQueue, rotateMatchReferee, getMatchReferees, getIndividualRefereeLimit, getRankingGridLayout, getRefereeEligibleTeams, getTeamRefereePlan, isWantedMission, limitSelectedReferees, mergeStudent, normalizeClassName, sortParticipants, toggleTeamKingSelection, validateMissions } from './app-utils.js';
+import { readToggle, saveToggle, assignUniqueClassAvatars, pickAvatarStudents, confirmStudentAvatar, avatarPaths, buildRankingPages, escapeHTML, getCountdownState, rotateMatchReferee, getMatchReferees, getIndividualRefereeLimit, getRankingGridLayout, getRefereeEligibleTeams, getTeamRefereePlan, isWantedMission, limitSelectedReferees, mergeStudent, normalizeClassName, sortParticipants, toggleTeamKingSelection, validateMissions } from './app-utils.js';
 
 // ==========================================
 // 1. 오디오 통합 관리 (MP3 + Web Audio API)
@@ -406,13 +406,9 @@ function assignMatchReferee(players) {
 }
 function matchRefereeMarkup(no, players) {
     const referee = getMatchReferees(classData[currentClass] || [], players).find(s => Number(s.no) === no);
-    const roster = classData[currentClass] || [];
     const name = referee ? escapeHTML(referee.name) : '체육쌤';
     const avatar = referee ? escapeHTML(window.generateCuteAvatar(referee)) : 'images/pe-teacher.webp';
-    const order = getRefereeQueue(roster, refereeRotation).map(no => roster.find(s => Number(s.no) === no))
-        .filter(s => s.attendance).map(s => escapeHTML(s.name)).join(' → ');
-    return '<span class="match-referee-title">⚖️ 경기 심판</span><img class="match-referee-avatar" src="' + avatar + '" alt=""><strong>' + name + '</strong>' +
-        (order ? '<small class="referee-order">다음 순서 · ' + order + '</small>' : '');
+    return '<span class="match-referee-title">⚖️ 경기 심판</span><img class="match-referee-avatar" src="' + avatar + '" alt=""><strong>' + name + '</strong>';
 }
 function refreshSchoolViews() {
     renderAvatarRound();
