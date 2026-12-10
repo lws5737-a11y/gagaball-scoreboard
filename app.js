@@ -1,11 +1,12 @@
 import { auth, db, provider } from './firebase-config.js';
 import { signInWithPopup, signOut, onAuthStateChanged } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-auth.js";
 import { doc, getDoc, runTransaction, onSnapshot } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-firestore.js";
-import { mergeSchoolState, normalizeMatchPairs, validateBackup, timerPosition } from './state-sync.js';
+import { mergeSchoolState, normalizeMatchPairs, readMatchPairs, validateBackup, timerPosition } from './state-sync.js';
+import { hasOpposingMatchPair } from './match-pairs.js';
 import { mountConsole } from './console.js';
 import { mountGameScreens } from './game-screens.js';
 import { bindChallengeControls, challengePanel, challengeParticipants, challengeTally, mergeChallengeLesson, nextChallengeVote } from './challenge.js';
-import { readToggle, saveToggle, assignUniqueClassAvatars, pickAvatarStudents, confirmStudentAvatar, avatarPaths, buildRankingPages, escapeHTML, getCountdownState, rotateMatchReferee, getMatchReferees, getIndividualRefereeLimit, getRankingGridLayout, buildBalancedTeams, getTeamRefereePlan, isWantedMission, isValidMatchPair, pickIndividualPlayers, areMatchPairOpponents, mergeStudent, normalizeClassName, sortParticipants, toggleTeamKingSelection, validateMissions } from './app-utils.js';
+import { readToggle, saveToggle, assignUniqueClassAvatars, pickAvatarStudents, confirmStudentAvatar, avatarPaths, buildRankingPages, escapeHTML, getCountdownState, rotateMatchReferee, getMatchReferees, getIndividualRefereeLimit, getRankingGridLayout, buildBalancedTeams, getTeamRefereePlan, isWantedMission, isValidMatchPair, pickIndividualPlayers, mergeStudent, normalizeClassName, sortParticipants, toggleTeamKingSelection, validateMissions } from './app-utils.js';
 
 // ==========================================
 // 1. 오디오 통합 관리 (MP3 + Web Audio API)
@@ -339,7 +340,7 @@ window.deleteStudent = function(no) {
     if (!confirm(`${student.no}번 ${student.name} 학생을 삭제하시겠습니까?\n점수와 경기 기록도 함께 삭제됩니다.`)) return;
 
     classData[currentClass] = classData[currentClass].filter(item => Number(item.no) !== Number(no));
-    if (matchPairByClass[currentClass]?.includes(Number(no))) delete matchPairByClass[currentClass];
+    matchPairsByClass = normalizeMatchPairs(classData, matchPairsByClass);
     window.selectedParticipants = window.selectedParticipants.filter(selectedNo => Number(selectedNo) !== Number(no));
     currentGagaTeams.forEach(team => {
         team.members = team.members.filter(member => Number(member.no) !== Number(no));
@@ -367,20 +368,28 @@ sessionStorage.setItem('gaga-writer', writerId);
 const schoolRef = () => doc(db, 'artifacts', 'running-measurement-app', 'sharedRooms', 'dongsan-school-db');
 const draftKey = () => `gaga-draft-v1:${userId}:${writerId}`;
 let classInputDates = {};
-let matchPairByClass = {};
-function getCurrentMatchPair() {
-    const pair = matchPairByClass[currentClass];
-    return isValidMatchPair(classData[currentClass] || [], pair) ? pair : null;
+let matchPairsByClass = {};
+function getCurrentMatchPairs() {
+    const roster = classData[currentClass] || [];
+    return Object.fromEntries(Object.entries(matchPairsByClass[currentClass] || {}).filter(([, pair]) => isValidMatchPair(roster, pair)));
 }
-function saveMatchPair(className, pair) {
+function saveMatchPair(className, id, original, pair) {
     const roster = classData[className];
     if (!roster || currentClass !== className || timerModel?.challenge
-        || window.gagaCanControl?.() === false) return false;
-    if (pair && !isValidMatchPair(roster, pair)) return false;
-    if (pair) matchPairByClass[className] = [...pair];
-    else delete matchPairByClass[className];
+        || window.gagaCanControl?.() === false) return '현재 학급과 경기 상태를 확인해주세요.';
+    const records = getCurrentMatchPairs();
+    if (id && (!original || !records[id] || records[id].some((no, index) => no !== original[index]))) {
+        return '이 커플 설정이 다른 화면에서 변경되었습니다. 목록에서 다시 선택해주세요.';
+    }
+    if (pair && !isValidMatchPair(roster, pair)) return '현재 학급의 남학생과 여학생을 한 명씩 선택해주세요.';
+    if (pair && Object.entries(records).some(([key, numbers]) => key !== id && numbers.some(no => pair.includes(no)))) {
+        return '이미 다른 커플에 지정된 학생이 있습니다.';
+    }
+    if (pair) records[id || crypto.randomUUID()] = [...pair];
+    else delete records[id];
+    matchPairsByClass[className] = records;
     saveData();
-    return true;
+    return '';
 }
 const classDateFormat = new Intl.DateTimeFormat('ko-KR', { timeZone:'Asia/Seoul', year:'numeric', month:'long', day:'numeric', weekday:'long' });
 function showClassInputDate() {
@@ -389,12 +398,12 @@ function showClassInputDate() {
         ? '최근 입력 · ' + classDateFormat.format(timestamp) : '최근 입력 · 기록 없음';
 }
 function schoolState() {
-    return structuredClone({ classInputDates, matchPairByClass: normalizeMatchPairs(classData, matchPairByClass),
+    return structuredClone({ classInputDates, matchPairsByClass: normalizeMatchPairs(classData, matchPairsByClass),
         data: classData, scores: groupScores, records: groupRecords, stamps: classStamps,
         stampImage: globalStampImage, hiddenClasses, rouletteMissions: { individual: individualMissions, team: teamMissions, champions: championsMissions } });
 }
 function readSchool(data = {}) {
-    return { classInputDates: data.classInputDates || {}, matchPairByClass: normalizeMatchPairs(data.data || {}, data.matchPairByClass),
+    return { classInputDates: data.classInputDates || {}, matchPairsByClass: readMatchPairs(data),
         data: data.data || {}, scores: data.scores || {}, records: data.records || {}, stamps: data.stamps || {},
         stampImage: data.stampImage || defaultStampImg, hiddenClasses: data.hiddenClasses || [],
         rouletteMissions: { individual: data.rouletteMissions?.individual || defaultIndividualMissions,
@@ -404,7 +413,7 @@ function applySchool(data) {
     // Keep the last acknowledged cloud snapshot immutable for three-way merging.
     data = structuredClone(data);
     classInputDates = data.classInputDates || {};
-    matchPairByClass = normalizeMatchPairs(data.data, data.matchPairByClass);
+    matchPairsByClass = readMatchPairs(data);
     classData = data.data; groupScores = data.scores; groupRecords = data.records; classStamps = data.stamps;
     hiddenClasses = data.hiddenClasses; globalStampImage = data.stampImage;
     championsMissions = data.rouletteMissions.champions || data.rouletteMissions.individual; individualMissions = data.rouletteMissions.individual; teamMissions = data.rouletteMissions.team;
@@ -505,7 +514,7 @@ if (auth && db) {
             window.closeStartupClassPanel();
             document.getElementById('title-audio-toggle').classList.add('hidden');
             document.getElementById('title-volume-slider').classList.add('hidden');
-            classData = {}; groupScores = {}; groupRecords = {}; classStamps = {}; hiddenClasses = [];
+            classData = {}; groupScores = {}; groupRecords = {}; classStamps = {}; hiddenClasses = []; matchPairsByClass = {};
             currentClass = ""; 
             window.selectedParticipants = [];
             currentGagaTeams = [];
@@ -597,10 +606,11 @@ async function flushSaveData() {
     const base = operation.base;
     keepDraft();
     const savingUser = userId;
+    let committed;
 
     try {
         const docRef = doc(db, 'artifacts', 'running-measurement-app', 'sharedRooms', 'dongsan-school-db');
-        const committed = await runTransaction(db, async transaction => {
+        committed = await runTransaction(db, async transaction => {
             const snapshot = await transaction.get(docRef);
             if (snapshot.data()?.saveReceipts?.[operation.writer] === operation.id) return readSchool(snapshot.data());
             const merged = mergeSchoolState(base, sent, readSchool(snapshot.data()));
@@ -626,8 +636,12 @@ async function flushSaveData() {
             const receipts = { ...snapshot.data()?.saveReceipts, [operation.writer]: operation.id };
             // Keep a bounded recent receipt list; the current operation is always retained.
             const saveReceipts = Object.fromEntries(Object.entries(receipts).slice(-100));
-            if (snapshot.exists()) transaction.update(docRef, { ...merged, saveReceipts });
-            else transaction.set(docRef, { ...merged, saveReceipts });
+            // Old tabs can still read the first pair. Their updates cannot replace the new pair map.
+            const matchPairByClass = Object.fromEntries(Object.entries(merged.matchPairsByClass)
+                .map(([name, records]) => [name, Object.values(records)[0]]));
+            const update = { ...merged, matchPairByClass, saveReceipts };
+            if (snapshot.exists()) transaction.update(docRef, update);
+            else transaction.set(docRef, update);
             return merged;
         });
         if (userId !== savingUser) return;
@@ -643,6 +657,8 @@ async function flushSaveData() {
     } catch (error) {
         console.error('데이터 저장 오류:', error);
         if (userId !== savingUser) return;
+        // A rejected pair edit did not commit. Let the next save use the corrected draft.
+        if (!committed && error.name === 'MatchPairConflict') pendingCommit = null;
         syncError = error.message;
         saveRequested = true;
         keepDraft();
@@ -1622,7 +1638,7 @@ window.executeGagaDraw = function(targetGender, drawCount, available, refereeLim
         .filter(s => s && s.attendance && !s.gagaDrawn && (targetGender === 'all' || s.gender === targetGender));
     refereeLimit = getIndividualRefereeLimit(classData[currentClass]);
     for (let i = available.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [available[i], available[j]] = [available[j], available[i]]; }
-    const picked = pickIndividualPlayers(available, drawCount, refereeLimit, getCurrentMatchPair());
+    const picked = pickIndividualPlayers(available, drawCount, refereeLimit, Object.values(getCurrentMatchPairs()));
     if (picked.length === 0) {
         alert('현재 조건으로 뽑을 수 있는 대기 학생이 없습니다.');
         return false;
@@ -1684,7 +1700,7 @@ window.startTeamMatch = function(index = 0) {
     if (!count || isSpinning || rouletteAutoCloseTimer) return;
     const matchIndex = Math.max(0, Math.min(count - 1, Number(index) || 0));
     const opponents = currentGagaTeams.slice(matchIndex * 2, matchIndex * 2 + 2);
-    if (areMatchPairOpponents(opponents, getCurrentMatchPair())) {
+    if (hasOpposingMatchPair(opponents, Object.values(getCurrentMatchPairs()))) {
         alert('이 경기에 대진 조정 대상 학생이 상대 팀으로 배정되어 있습니다. 팀을 다시 편성해주세요.');
         return false;
     }
@@ -1749,9 +1765,9 @@ window.executeGagaTeams = function(numTeams, available) {
         alert('심판 대기 학생을 제외하면 팀마다 한 명씩 배정할 수 없습니다.');
         return false;
     }
-    const teams = buildBalancedTeams(refereePlan.participants, numTeams, getCurrentMatchPair());
+    const teams = buildBalancedTeams(refereePlan.participants, numTeams, Object.values(getCurrentMatchPairs()));
     if (!teams) {
-        alert('지정한 두 학생을 상대 팀으로 만나지 않게 편성하려면 참가 학생이 더 필요합니다.');
+        alert('커플 대진 조정 조건을 만족하는 팀을 편성할 수 없습니다. 참가 학생을 늘리거나 팀 수를 바꿔주세요.');
         return false;
     }
     window.closeGagaTimer(false);
@@ -2647,7 +2663,7 @@ window.addNewClass = function() {
 window.deleteClass = function(clsName) {
     if (confirm(`'${clsName}' 학급을 삭제하시겠습니까?`)) {
         delete classData[clsName]; delete groupScores[clsName]; delete groupRecords[clsName]; delete classStamps[clsName];
-        delete matchPairByClass[clsName];
+        delete matchPairsByClass[clsName];
         hiddenClasses = hiddenClasses.filter(c => c !== clsName);
         if(currentClass === clsName) {
             currentClass = ""; 
@@ -2991,7 +3007,7 @@ mountConsole({
 
 mountGameScreens({
     get: () => ({ className: currentClass, students: classData[currentClass] || [] }),
-    getMatchPair: getCurrentMatchPair,
+    getMatchPairs: getCurrentMatchPairs,
     saveMatchPair,
     avatar: student => window.generateCuteAvatar(student),
     canScroll: () => currentTab === 'gagaball' && currentTeamMatchIndex < 0 && currentGagaTeams.length > 0,

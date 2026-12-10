@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {mergeSchoolState,SyncConflict,timerPosition,validateBackup,roomConnectionStatus,pruneTVRooms} from '../state-sync.js';
+import {mergeSchoolState,readMatchPairs,SyncConflict,timerPosition,validateBackup,roomConnectionStatus,pruneTVRooms} from '../state-sync.js';
 const state=()=>({data:{A:[{no:1,name:'가',gender:'남',score:0},{no:2,name:'나',gender:'여',score:0}],B:[{no:1,name:'다',gender:'-',score:0}]},scores:{},records:{},stamps:{},hiddenClasses:[]});
 test('concurrent student score changes merge, including two teachers incrementing the same score',()=>{
     const base=state(),a=state(),b=state();a.data.A[0].score=1;b.data.A[0].score=1;b.data.A[1].score=2;
@@ -77,19 +77,41 @@ test('student deletion policy does not suppress conflicting additions or class d
     assert.throws(()=>mergeSchoolState(base,deleted,edited),SyncConflict);
 });
 
-test('different classes can set match pairs concurrently and deleted students clear their pair', () => {
+test('legacy match pairs migrate and deleted students clear only their own pair', () => {
     const base = state();
     base.data.B[0].gender = '남';
     base.data.B.push({ no: 2, name: '라', gender: '여', score: 0 });
     const left = { ...structuredClone(base), matchPairByClass: { A: [1, 2] } };
     const right = { ...structuredClone(base), matchPairByClass: { B: [1, 2] } };
+    assert.deepEqual(readMatchPairs(left), { A: { legacy: [1, 2] } });
+    assert.deepEqual(readMatchPairs({ ...left, matchPairsByClass: {} }), {});
+    assert.deepEqual(validateBackup({ version: 1, school: left }), left);
     const merged = mergeSchoolState(base, left, right);
-    assert.deepEqual(merged.matchPairByClass, { A: [1, 2], B: [1, 2] });
+    assert.deepEqual(merged.matchPairsByClass, { A: { legacy: [1, 2] }, B: { legacy: [1, 2] } });
     assert.deepEqual(validateBackup({ version: 1, school: merged }), merged);
     const deleted = structuredClone(merged);
     deleted.data.A.pop();
     const scored = structuredClone(merged);
     scored.data.B[0].score = 3;
-    assert.deepEqual(mergeSchoolState(merged, deleted, scored).matchPairByClass, { B: [1, 2] });
+    assert.deepEqual(mergeSchoolState(merged, deleted, scored).matchPairsByClass, { B: { legacy: [1, 2] } });
     assert.throws(() => validateBackup({ version: 1, school: deleted }), /커플 대진 조정 백업 형식 오류/);
+});
+
+test('independent pairs merge in one class and concurrent use of the same student is rejected', () => {
+    const base = state();
+    base.data.A.push({ no: 3, name: '라', gender: '남', score: 0 }, { no: 4, name: '마', gender: '여', score: 0 });
+    const first = '00000001-1234-4000-aaaa-000000000000';
+    const second = '00000002-1234-4000-aaaa-000000000000';
+    const left = { ...structuredClone(base), matchPairsByClass: { A: { [first]: [1, 2] } } };
+    const right = { ...structuredClone(base), matchPairsByClass: { A: { [second]: [3, 4] } } };
+    const merged = mergeSchoolState(base, left, right);
+    assert.deepEqual(merged.matchPairsByClass.A, { [first]: [1, 2], [second]: [3, 4] });
+    assert.deepEqual(validateBackup({ version: 1, school: merged }), merged);
+    const removeFirst = structuredClone(merged);
+    delete removeFirst.matchPairsByClass.A[first];
+    assert.deepEqual(mergeSchoolState(merged, removeFirst, merged).matchPairsByClass.A, { [second]: [3, 4] });
+    right.matchPairsByClass.A[second] = [1, 4];
+    assert.throws(() => mergeSchoolState(base, left, right), /중복 학생/);
+    merged.matchPairsByClass.A[second] = [1, 4];
+    assert.throws(() => validateBackup({ version: 1, school: merged }), /커플 대진 조정 백업 형식 오류/);
 });

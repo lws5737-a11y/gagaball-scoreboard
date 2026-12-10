@@ -47,13 +47,17 @@ function mountComicViewer() {
 
 function mountMatchPairSettings(api) {
     const dialog = document.getElementById('match-pair-dialog');
+    const overview = document.getElementById('match-pair-overview');
+    const list = document.getElementById('match-pair-list');
+    const status = document.getElementById('match-pair-status');
+    const add = document.getElementById('match-pair-add');
     const form = document.getElementById('match-pair-form');
     const boy = document.getElementById('match-pair-boy');
     const girl = document.getElementById('match-pair-girl');
     const save = document.getElementById('match-pair-save');
-    const clear = document.getElementById('match-pair-clear');
+    const title = document.getElementById('match-pair-edit-title');
     const error = document.getElementById('match-pair-error');
-    let className;
+    let className, editingId, original;
 
     function populate(select, students, gender, selectedNo) {
         select.replaceChildren(new Option('학생 선택', ''));
@@ -63,34 +67,84 @@ function mountMatchPairSettings(api) {
         select.value = selectedNo ?? '';
     }
 
+    function renderOverview({ focus = false } = {}) {
+        const { students } = api.get();
+        const pairs = Object.entries(api.getMatchPairs()).sort((a, b) => a[1][0] - b[1][0]);
+        const byNo = new Map(students.map(student => [Number(student.no), student]));
+        const used = new Set(pairs.flatMap(([, pair]) => pair));
+        list.innerHTML = pairs.map(([id, pair]) => {
+            const names = pair.map(no => h(byNo.get(no).name)).join(' · ');
+            return `<li><strong>${names}</strong><div class="match-pair-row-actions">
+                <button type="button" class="game-action secondary-action" data-pair-id="${h(id)}" data-pair-action="edit" aria-label="${names} 수정">수정</button>
+                <button type="button" class="game-action secondary-action" data-pair-id="${h(id)}" data-pair-action="remove" aria-label="${names} 해제">해제</button>
+            </div></li>`;
+        }).join('');
+        add.disabled = !['남', '여'].every(gender => students.some(student => student.gender === gender && !used.has(Number(student.no))));
+        status.textContent = add.disabled ? '추가로 지정할 수 있는 남학생 또는 여학생이 없습니다.'
+            : pairs.length ? '' : '지정한 커플이 없습니다.';
+        form.hidden = true;
+        overview.hidden = false;
+        if (focus) (add.disabled ? list.querySelector('button') : add)?.focus();
+    }
+    function edit(id = null) {
+        editingId = id;
+        const pairs = api.getMatchPairs();
+        original = id ? pairs[id] : null;
+        if (id && !original) return renderOverview({ focus: true });
+        const used = new Set(Object.entries(pairs).filter(([key]) => key !== id).flatMap(([, pair]) => pair));
+        const students = api.get().students.filter(s => !used.has(Number(s.no))).sort((a, b) => a.no - b.no);
+        populate(boy, students, '남', original?.[0]);
+        populate(girl, students, '여', original?.[1]);
+        title.textContent = id ? '커플 수정' : '커플 추가';
+        error.hidden = true;
+        save.disabled = !boy.value || !girl.value;
+        overview.hidden = true;
+        form.hidden = false;
+        boy.focus();
+    }
     window.openMatchPairSettings = () => {
         if (window.gagaCanControl?.() === false) return;
         const state = api.get();
         if (!state.className || dialog.open) return;
         className = state.className;
-        const pair = api.getMatchPair();
-        const students = state.students.sort((a, b) => a.no - b.no);
-        populate(boy, students, '남', pair?.[0]);
-        populate(girl, students, '여', pair?.[1]);
-        clear.hidden = !pair;
         error.hidden = true;
-        save.disabled = !boy.value || !girl.value;
+        renderOverview();
         dialog.showModal();
     };
     form.addEventListener('change', () => { save.disabled = !boy.value || !girl.value; });
-    const update = pair => {
-        if (api.saveMatchPair(className, pair)) dialog.close();
-        else {
-            error.textContent = '현재 학급과 학생 명단을 확인한 뒤 다시 시도해주세요.';
-            error.hidden = false;
-        }
+    const update = (id, previous, pair) => {
+        const message = api.saveMatchPair(className, id, previous, pair);
+        error.textContent = message;
+        error.hidden = !message;
+        if (!message) renderOverview({ focus: true });
     };
     form.addEventListener('submit', event => {
         event.preventDefault();
-        update([Number(boy.value), Number(girl.value)]);
+        update(editingId, original, [Number(boy.value), Number(girl.value)]);
     });
-    clear.addEventListener('click', () => update(null));
+    add.addEventListener('click', () => edit());
+    list.addEventListener('click', event => {
+        const button = event.target.closest('[data-pair-action]');
+        if (!button) return;
+        const id = button.dataset.pairId;
+        if (button.dataset.pairAction === 'edit') edit(id);
+        else {
+            const previous = api.getMatchPairs()[id];
+            if (previous) update(id, previous, null);
+            else renderOverview({ focus: true });
+        }
+    });
+    document.getElementById('match-pair-cancel').addEventListener('click', () => {
+        error.hidden = true;
+        renderOverview({ focus: true });
+    });
     document.getElementById('match-pair-close').addEventListener('click', () => dialog.close());
+    window.addEventListener('gaga-state', () => {
+        if (!dialog.open) return;
+        if (api.get().className !== className) dialog.close();
+        else if (form.hidden) renderOverview();
+    });
+    window.addEventListener('gaga-auth', () => { if (dialog.open) dialog.close(); });
 }
 
 export function mountGameScreens(api) {

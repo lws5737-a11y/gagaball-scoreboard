@@ -1,3 +1,5 @@
+import { arrangeTeamMatchPairs } from './match-pairs.js';
+
 export function escapeHTML(value) {
     return String(value ?? '').replace(/[&<>'"]/g, (character) => ({
         '&': '&amp;',
@@ -200,15 +202,26 @@ export function isValidMatchPair(students, pair) {
         && students.some(student => Number(student.no) === no && student.gender === (index === 0 ? '남' : '여')));
 }
 
-export function pickIndividualPlayers(shuffled, count, refereeLimit, pair) {
-    const pick = pool => limitSelectedReferees(pool.slice(0, count), pool.slice(count), refereeLimit);
-    const picked = pick(shuffled);
-    const paired = pair ? picked.filter(student => pair.includes(Number(student.no))) : [];
-    if (paired.length !== 2) return picked;
-
-    const keepFirst = pick(shuffled.filter(student => student !== paired[1]));
-    const keepSecond = pick(shuffled.filter(student => student !== paired[0]));
-    return keepFirst.length >= keepSecond.length ? keepFirst : keepSecond;
+export function pickIndividualPlayers(shuffled, count, refereeLimit, pairs = []) {
+    const byNo = new Map(shuffled.map(student => [Number(student.no), student]));
+    const partners = new Map(pairs.flatMap(([boy, girl]) => [[boy, girl], [girl, boy]]));
+    const seen = new Set();
+    const pool = shuffled.filter(student => {
+        const no = Number(student.no);
+        if (seen.has(partners.get(no))) return false;
+        seen.add(no);
+        return true;
+    });
+    // A non-referee partner can fill a seat if keeping the first partner would exhaust the referee quota.
+    let needed = Math.min(count, pool.length) - refereeLimit - pool.filter(student => !student.isReferee).length;
+    for (let i = pool.length - 1; i >= 0 && needed > 0; i--) {
+        const student = pool[i];
+        const partner = byNo.get(partners.get(Number(student.no)));
+        if (!student.isReferee || !partner || partner.isReferee) continue;
+        pool[i] = partner;
+        needed--;
+    }
+    return limitSelectedReferees(pool.slice(0, count), pool.slice(count), refereeLimit);
 }
 
 export function isWantedMission(mission) {
@@ -300,11 +313,6 @@ export function saveToggle(key, enabled) {
 }
 
 const teamMatchup = team => Math.floor((team.id - 1) / 2);
-export function areMatchPairOpponents(teams, pair) {
-    return !!pair && teams.length === 2 && teams.every(team =>
-        pair.some(no => team.members.some(student => Number(student.no) === no)));
-}
-
 function exchangeTeamMembers(teams, points, canExchange) {
     let best;
     for (const [index, source] of teams.entries()) {
@@ -332,33 +340,7 @@ function exchangeTeamMembers(teams, points, canExchange) {
     return true;
 }
 
-function adjustTeamMatchPair(teams, points, pair) {
-    if (!pair) return true;
-    const [first, second] = pair.map(no => teams.find(team => team.members.some(student => Number(student.no) === no)));
-    if (!first || !second || first === second || teamMatchup(first) !== teamMatchup(second)) return true;
-    if (teams.length === 2) {
-        // Move one of the pair to the other's team without changing either team size.
-        return exchangeTeamMembers(teams, points, (_source, _target, a, b) =>
-            pair.includes(Number(a.no)) !== pair.includes(Number(b.no)));
-    }
-
-    // Keep the balanced rosters and change only which teams face one another.
-    const refereeTeams = teams.filter(team => team.members.some(student => student.isReferee));
-    for (const source of [first, second]) {
-        for (const target of teams) {
-            if (teamMatchup(source) === teamMatchup(target)) continue;
-            const refereeMatchups = new Set(refereeTeams.map(team =>
-                teamMatchup(team === source ? target : team === target ? source : team)));
-            if (refereeTeams.length > 1 && refereeMatchups.size < 2) continue;
-            [source.id, target.id] = [target.id, source.id];
-            teams.sort((a, b) => a.id - b.id);
-            return true;
-        }
-    }
-    return false;
-}
-
-export function buildBalancedTeams(participants, numTeams, pair = null) {
+export function buildBalancedTeams(participants, numTeams, pairs = []) {
     const points = student => Number(student.score) || 0;
     const ranked = participants.map(student => ({ student, tie: Math.random() }))
         .sort((a, b) => points(b.student) - points(a.student) || a.tie - b.tie);
@@ -383,7 +365,7 @@ export function buildBalancedTeams(participants, numTeams, pair = null) {
         exchangeTeamMembers(teams, points, (source, target, first, second) =>
             teamMatchup(source) !== teamMatchup(target) && (first.isReferee || second.isReferee));
     }
-    if (!adjustTeamMatchPair(teams, points, pair)) return null;
+    if (pairs.length && !arrangeTeamMatchPairs(teams, pairs)) return null;
     return teams.map(team => ({ ...team, score: 0, targetSize: team.members.length,
         members: team.members.map(student => ({ ...student, isKing: false })) }));
 }
