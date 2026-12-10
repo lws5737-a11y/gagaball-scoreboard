@@ -71,6 +71,16 @@ export function mountGameScreens(api) {
     });
 
     let enabled = !matchMedia('(prefers-reduced-motion: reduce)').matches;
+    let scoreEnabled = false;
+    const scoreToggle = document.getElementById('score-scroll-toggle');
+    scoreToggle.addEventListener('click', () => {
+        scoreEnabled = !scoreEnabled;
+        scoreToggle.textContent = scoreEnabled ? '자동 스크롤 켜짐' : '자동 스크롤 꺼짐';
+        scoreToggle.setAttribute('aria-pressed', String(scoreEnabled));
+        idleUntil = performance.now() + 3000;
+        scrollTarget = null;
+        direction = 1;
+    });
     let idleUntil = performance.now() + 3000, previous = 0, direction = 1, scrollTarget = null;
     const toggle = document.getElementById('team-scroll-toggle');
     const label = () => { toggle.textContent = enabled ? '자동 스크롤 켜짐' : '자동 스크롤 꺼짐'; toggle.setAttribute('aria-pressed', String(enabled)); };
@@ -79,12 +89,14 @@ export function mountGameScreens(api) {
     for (const type of ['wheel', 'touchstart', 'pointerdown', 'keydown', 'focusin']) document.addEventListener(type, () => { idleUntil = performance.now() + 3000; scrollTarget = null; }, { passive: true });
     function tick(now) {
         const elapsed = previous ? now - previous : 0; previous = now;
-        const view = document.getElementById('gaga-view-team');
-        const active = enabled && !document.hidden && now >= idleUntil && api.canScroll()
+        const scoreView = document.getElementById('gaga-view-score');
+        const onScore = scoreEnabled && scoreView.getClientRects().length > 0;
+        const view = onScore ? scoreView : document.getElementById('gaga-view-team');
+        const active = !document.hidden && now >= idleUntil && (onScore ? !!api.get().className : enabled && api.canScroll())
             && document.documentElement.dataset.console !== 'compact' && view.getClientRects().length;
-        if (active && ![...document.querySelectorAll('.gaga-modal-overlay, #timerScreen, #event-loading-overlay, #console-settings')].some(node => node.getClientRects().length)) {
+        if (active && ![...document.querySelectorAll('.gaga-modal-overlay, #timerScreen, #event-loading-overlay, #console-settings, #manage-modal')].some(node => node.getClientRects().length)) {
             const scroller = document.scrollingElement;
-            const grid = document.getElementById('gaga-team-matchups');
+            const grid = onScore ? view : document.getElementById('gaga-team-matchups');
             const rect = grid.getBoundingClientRect();
             const header = document.getElementById('main-header').getBoundingClientRect().height;
             const min = Math.max(0, view.getBoundingClientRect().top + scroller.scrollTop - header - 12);
