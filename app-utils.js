@@ -270,3 +270,14 @@ export function getRefereeEligibleTeams(teams) {
     const fewestInTeam = Math.min(...bestMatchups.map((entry) => entry.teamReferees));
     return bestMatchups.filter((entry) => entry.teamReferees === fewestInTeam).map((entry) => entry.team);
 }
+
+export function readToggle(key, fallback) {
+    try {
+        const value = localStorage.getItem(key);
+        return value === 'true' || value === 'false' ? value === 'true' : fallback;
+    } catch { return fallback; }
+}
+
+export function saveToggle(key, enabled) {
+    try { localStorage.setItem(key, String(enabled)); } catch { /* Keep the in-memory preference. */ }
+}
