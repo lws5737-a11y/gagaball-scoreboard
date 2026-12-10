@@ -300,7 +300,7 @@ export function buildBalancedTeams(participants, numTeams) {
     }
 
     // If every appointed referee plays in one matchup, exchange two players.
-    // Prefer the same ranking band, then the smallest difference in points.
+    // Prefer the same ranking band, then preserve the balance of team totals.
     const matchup = team => Math.floor((team.id - 1) / 2);
     const refereeTeams = teams.filter(team => team.members.some(student => student.isReferee));
     if (numTeams > 2 && participants.filter(student => student.isReferee).length >= 2
@@ -312,9 +312,15 @@ export function buildBalancedTeams(participants, numTeams) {
                 for (const target of teams.filter(team => matchup(team) !== matchup(source))) {
                     target.members.forEach((other, j) => {
                         const bandGap = Math.abs(i - j);
-                        const pointGap = Math.abs(points(ref) - points(other));
-                        if (!best || bandGap < best.bandGap || (bandGap === best.bandGap && pointGap < best.pointGap)) {
-                            best = { source, target, i, j, bandGap, pointGap };
+                        if (best && bandGap > best.bandGap) return;
+                        const difference = points(ref) - points(other);
+                        const totals = teams.map(team => team.score
+                            + (team === target ? difference : team === source ? -difference : 0));
+                        const spread = Math.max(...totals) - Math.min(...totals);
+                        const pointGap = Math.abs(difference);
+                        if (!best || bandGap < best.bandGap || spread < best.spread
+                            || (spread === best.spread && pointGap < best.pointGap)) {
+                            best = { source, target, i, j, bandGap, spread, pointGap };
                         }
                     });
                 }

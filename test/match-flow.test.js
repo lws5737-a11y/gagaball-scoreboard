@@ -68,3 +68,17 @@ test('team draws spread each point tier and keep referees available', () => {
         }
     }
 });
+
+test('referee swaps preserve score balance within the same point tier', (t) => {
+    t.mock.method(Math, 'random', () => 0.5);
+    const students = [0, 22, 29, 16, 7, 26, 27].map((score, index) => ({
+        no: index + 1, score, attendance: true, gender: index % 2 ? '남' : '여',
+        isReferee: index === 1 || index === 4
+    }));
+    const teams = buildBalancedTeams(students, 4);
+    const totals = teams.map(team => team.members.reduce((sum, student) => sum + student.score, 0));
+    assert.equal(Math.max(...totals) - Math.min(...totals), 12);
+    for (const pair of [teams.slice(0, 2), teams.slice(2)]) {
+        assert.equal(pair.flatMap(team => team.members).filter(student => student.isReferee).length, 1);
+    }
+});

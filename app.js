@@ -1693,8 +1693,9 @@ window.resetGagaTeams = function() {
 };
 window.triggerGagaTeams = function() {
     if(!currentClass) return;
+    const className = currentClass;
     const numTeams = parseInt(document.getElementById('gaga-team-count').value, 10);
-    let available = classData[currentClass].filter(s => s.attendance);
+    const available = classData[className].filter(s => s.attendance);
     const refereePlan = getTeamRefereePlan(available, numTeams, refereeRotation);
     if(refereePlan.participants.length < numTeams) return alert("심판 대기 학생을 제외하면 팀마다 한 명씩 배정할 수 없습니다. 참가 학생을 늘리거나 팀 수를 줄여주세요.");
 
@@ -1702,7 +1703,9 @@ window.triggerGagaTeams = function() {
 
     setTimeout(() => {
         finishEventReveal();
-        window.executeGagaTeams(numTeams, available);
+        if (currentClass !== className || !classData[className]) return;
+        const attending = classData[className].filter(student => student.attendance);
+        window.executeGagaTeams(numTeams, attending);
     }, 2400);
 }
 

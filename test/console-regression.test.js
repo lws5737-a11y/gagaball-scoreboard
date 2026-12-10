@@ -4,7 +4,7 @@ import { readFile } from 'node:fs/promises';
 import vm from 'node:vm';
 import { randomUUID } from 'node:crypto';
 import { mergeSchoolState } from '../state-sync.js';
-import { assignUniqueClassAvatars, avatarPaths, getTeamRefereePlan, getRefereeEligibleTeams } from '../app-utils.js';
+import { assignUniqueClassAvatars, avatarPaths, getTeamRefereePlan, buildBalancedTeams } from '../app-utils.js';
 
 const source = await readFile(new URL('../app.js', import.meta.url), 'utf8');
 function section(start, end) {
@@ -91,12 +91,11 @@ test('roster saves preserve concurrent additions, avatar uniqueness, attendance 
 test('team scores start at zero and include students without a gender value', () => {
     const students = Array.from({ length: 9 }, (_, i) => ({ no: i + 1, score: i + 1,
         gender: ['남', '여', '-'][i % 3], isReferee: i < 3 }));
-    const ctx = vm.createContext({ getTeamRefereePlan, getRefereeEligibleTeams,
+    const ctx = vm.createContext({ getTeamRefereePlan, buildBalancedTeams,
         currentGagaTeams: [], currentGagaStandbyReferees: [], currentGagaRefereeWarning: false,
         refereeRotation: { teams: {} }, assignMatchReferee: () => null,
         teamMissionResults: {}, syncBackgroundMusic() {}, alert: message => assert.fail(message),
         window: { closeGagaTimer() {}, closeGagaDrawModal() {}, renderGagaTeamView() {}, fireConfetti() {} } });
-    vm.runInContext(section('const getStudentPower =', 'let currentGagaTeams ='), ctx);
     vm.runInContext(section('window.executeGagaTeams =', 'window.toggleTeamKing ='), ctx);
     ctx.window.executeGagaTeams(4, students);
     assert.equal(new Set(ctx.currentGagaTeams.flatMap(t => t.members.map(s => s.no))).size, 9);
@@ -105,6 +104,28 @@ test('team scores start at zero and include students without a gender value', ()
     for (let i = 0; i < 4; i += 2) assert.ok(ctx.currentGagaTeams.slice(i, i + 2).flatMap(t => t.members).filter(s => s.isReferee).length < 3);
     ctx.currentGagaTeams[0].members[0].score = 999;
     assert.ok(students.every(s => s.score < 999));
+});
+
+test('delayed team composition uses current attendance and cancels when the class changes', () => {
+    let finish;
+    const draws = [];
+    const student = { no: 1, attendance: true };
+    const classData = { A: [student, { no: 2, attendance: true }, { no: 3, attendance: true }], B: [] };
+    const ctx = vm.createContext({
+        classData, currentClass: 'A', refereeRotation: {}, getTeamRefereePlan,
+        document: { getElementById: () => ({ value: '2' }) },
+        showEventReveal() {}, finishEventReveal() {}, setTimeout(callback) { finish = callback; },
+        window: { executeGagaTeams(count, participants) { draws.push([count, participants.map(s => s.no)]); } }
+    });
+    vm.runInContext(section('window.triggerGagaTeams =', 'window.executeGagaTeams ='), ctx);
+    ctx.window.triggerGagaTeams();
+    student.attendance = false;
+    finish();
+    assert.equal(JSON.stringify(draws), '[[2,[2,3]]]');
+    ctx.window.triggerGagaTeams();
+    ctx.currentClass = 'B';
+    finish();
+    assert.equal(draws.length, 1);
 });
 
 test('subtracting from a zero team score cannot subtract personal points', () => {
