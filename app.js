@@ -798,7 +798,33 @@ window.showTab = function(tabName) {
 // ==========================================
 // 5. 가가볼 스코어보드 & 대진표
 // ==========================================
+function celebrateRanking(view) {
+    if (matchMedia('(prefers-reduced-motion: reduce)').matches || !view.querySelector('.rank-podium-scene')) return;
+    const layer = document.createElement('div');
+    layer.className = 'rank-confetti';
+    layer.setAttribute('aria-hidden', 'true');
+    layer.style.cssText = 'position:absolute;inset:0 0 auto;height:min(48vh,360px);overflow:hidden;pointer-events:none;z-index:5';
+    view.append(layer);
+    const colors = ['#f4b62e', '#ffe294', '#e75b79', '#4abdb8', '#7995e1'];
+    for (let i = 0; i < 42; i++) {
+        const piece = document.createElement('i');
+        piece.style.cssText = 'position:absolute;top:-16px;width:6px;height:11px;border-radius:1px';
+        piece.style.left = ((i + Math.random()) * 100 / 42) + '%';
+        piece.style.background = colors[i % colors.length];
+        layer.append(piece);
+        const drift = Math.round(90 * Math.random() - 45);
+        piece.animate([
+            { transform: 'translateY(0) rotate(0deg)', opacity: 1 },
+            { transform: `translate(${drift}px, ${layer.clientHeight + 20}px) rotate(${240 + i * 13}deg)`, opacity: 0 }
+        ], { duration: 1800 + Math.random() * 800, delay: Math.random() * 450, easing: 'ease-in' });
+    }
+    setTimeout(() => layer.remove(), 3100);
+}
+
 window.switchGagaTab = function(tab) {
+    const rankView = document.getElementById('gaga-view-rank');
+    const enteringRank = tab === 'rank' && rankView.classList.contains('hidden');
+    if (tab !== 'rank') rankView.querySelector('.rank-confetti')?.remove();
     ['score', 'rank', 'team'].forEach(t => {
         document.getElementById(`gaga-view-${t}`).classList.add('hidden');
         const btn = document.getElementById(`gaga-btn-${t}`);
@@ -819,6 +845,7 @@ window.switchGagaTab = function(tab) {
     if(tab === 'score') window.renderGagaball();
     if(tab === 'rank') { 
         window.renderGagaRanking();
+        if (enteringRank) celebrateRanking(rankView);
     }
     if(tab === 'team') window.renderGagaTeamView();
     window.updateParticipantActions();
