@@ -136,7 +136,10 @@ Google 계정으로 시작하기
 <button onclick="window.triggerGagaDraw('all')" class="draw-action bg-slate-800 text-white px-4 sm:px-5 py-2 sm:py-2.5 rounded-xl font-bold shadow-sm hover:bg-slate-700 text-sm sm:text-xl transition transform hover:scale-105">전체</button>
 <button onclick="window.triggerGagaDraw('남')" class="draw-action bg-blue-500 text-white px-4 sm:px-5 py-2 sm:py-2.5 rounded-xl font-bold shadow-sm hover:bg-blue-600 text-sm sm:text-xl transition transform hover:scale-105">남학생</button>
 <button onclick="window.triggerGagaDraw('여')" class="draw-action bg-pink-500 text-white px-4 sm:px-5 py-2 sm:py-2.5 rounded-xl font-bold shadow-sm hover:bg-pink-600 text-sm sm:text-xl transition transform hover:scale-105">여학생</button>
-<button onclick="window.resetGagaDraw()" class="draw-reset bg-red-500 text-white px-4 sm:px-5 py-2 sm:py-2.5 rounded-xl font-bold shadow-sm hover:bg-red-600 text-sm sm:text-xl transition transform hover:scale-105 w-full sm:w-auto mt-2 sm:mt-0">🔄 추첨 초기화</button>
+<div class="col-span-full flex items-stretch gap-2">
+<button onclick="window.resetGagaDraw()" class="draw-reset bg-red-500 text-white px-4 sm:px-5 py-2 sm:py-2.5 rounded-xl font-bold shadow-sm hover:bg-red-600 text-sm sm:text-xl transition transform hover:scale-105 flex-1 sm:flex-none whitespace-nowrap">🔄 추첨 초기화</button>
+<button id="score-scroll-toggle" class="game-action secondary-action flex-1 sm:flex-none whitespace-nowrap" type="button" aria-pressed="false">자동 스크롤 꺼짐</button>
+</div>
 </div>
 <div id="gaga-draw-stats" class="font-bold text-amber-700 text-base sm:text-2xl text-center" aria-live="polite">대기: 0명</div>
 </div>
