@@ -4,7 +4,7 @@ import { doc, getDoc, runTransaction, onSnapshot } from "https://www.gstatic.com
 import { mergeSchoolState, validateBackup, timerPosition } from './state-sync.js';
 import { mountConsole } from './console.js';
 import { mountGameScreens } from './game-screens.js';
-import { bindChallengeControls, challengePanel, challengeTally, mergeChallengeLesson } from './challenge.js';
+import { bindChallengeControls, challengePanel, challengeParticipants, challengeTally, mergeChallengeLesson, nextChallengeVote } from './challenge.js';
 import { readToggle, saveToggle, assignUniqueClassAvatars, pickAvatarStudents, confirmStudentAvatar, avatarPaths, buildRankingPages, escapeHTML, getCountdownState, rotateMatchReferee, getMatchReferees, getIndividualRefereeLimit, getRankingGridLayout, buildBalancedTeams, getTeamRefereePlan, isWantedMission, limitSelectedReferees, mergeStudent, normalizeClassName, sortParticipants, toggleTeamKingSelection, validateMissions } from './app-utils.js';
 
 // ==========================================
@@ -1880,6 +1880,17 @@ let timerModel = null;
 let challengeLesson = { startedAt: 0, used: [] };
 
 const timerChallengePanel = document.getElementById('timer-challenge-panel');
+function getChallengeParticipantNumbers() {
+    if (document.getElementById('timerScreen').dataset.matchMode === 'team') {
+        if (currentTeamMatchIndex < 0) return [];
+        return currentGagaTeams.slice(currentTeamMatchIndex * 2, currentTeamMatchIndex * 2 + 2)
+            .flatMap(team => team.members.map(student => Number(student.no)));
+    }
+    if (document.getElementById('gagaDrawModal').style.display !== 'flex') return [];
+    return [...document.querySelectorAll('#gagaDrawResultGrid [id^="modal-score-"]')]
+        .map(node => Number(node.id.replace('modal-score-', '')));
+}
+
 function renderTimerChallenge() {
     const review = timerModel?.challenge;
     timerChallengePanel.hidden = !review;
@@ -1894,7 +1905,7 @@ function renderTimerChallenge() {
     document.querySelector('#timerScreen .timer-screen-content').inert = !!review;
 }
 
-window.runGagaChallenge = function(action, studentNo, vote) {
+window.runGagaChallenge = function(action, studentNo) {
     if (!currentClass || !timerModel || window.gagaReadOnly || window.gagaRemoteRouletteBusy
         || (window.gagaCanControl && !window.gagaCanControl())) return;
     const review = timerModel.challenge;
@@ -1904,16 +1915,17 @@ window.runGagaChallenge = function(action, studentNo, vote) {
     switch (action) {
         case 'open':
             if (review || timerPosition(timerModel) >= timerModel.duration + 3) return;
-            timerModel.challenge = { requester: null, referees: [], votes: {}, teacherVote: null, wasRunning: timerModel.running };
+            timerModel.challenge = { requester: null, participantNos: getChallengeParticipantNumbers(),
+                referees: [], votes: {}, teacherVote: null, wasRunning: timerModel.running };
             setGagaTimerRunning(false);
             document.getElementById('timer-phase-label').textContent = '판정 검토 중';
-            focus = '[name="challenge-requester"]';
+            focus = '[data-challenge-action="register"]:enabled, [data-challenge-action="cancel"]';
             break;
         case 'register': {
             if (!review || review.requester) return;
-            const student = roster.find(item => Number(item.no) === studentNo && item.attendance);
+            const student = challengeParticipants(roster, review.participantNos || []).find(item => Number(item.no) === studentNo);
             if (!student || challengeLesson.used.includes(studentNo)) {
-                alert('이번 수업에 아직 요청하지 않은 참석 학생을 선택해주세요.');
+                alert('이번 수업에 아직 요청하지 않은 경기 참가 학생을 선택해주세요.');
                 return;
             }
             challengeLesson.used.push(studentNo);
@@ -1924,21 +1936,19 @@ window.runGagaChallenge = function(action, studentNo, vote) {
             break;
         }
         case 'vote':
-            if (!review?.requester || !['uphold', 'overturn', 'unsure'].includes(vote)
-                || !review.referees.some(referee => referee.no === studentNo) || review.votes[studentNo] === vote) return;
-            review.votes[studentNo] = vote;
-            review.teacherVote = null;
-            focus = '[data-referee="' + studentNo + '"][data-vote="' + vote + '"]';
+            if (!review?.requester || !review.referees.some(referee => referee.no === studentNo)) return;
+            review.votes[studentNo] = nextChallengeVote(review.votes[studentNo]);
+            focus = '[data-challenge-action="vote"][data-student="' + studentNo + '"]';
             break;
         case 'teacher':
-            if (!review?.requester || !['uphold', 'overturn'].includes(vote) || !challengeTally(review).tied) return;
-            review.teacherVote = vote;
-            focus = '[data-challenge-action="resume"]';
+            if (!review?.requester || review.referees.length % 2 !== 0) return;
+            review.teacherVote = nextChallengeVote(review.teacherVote);
+            focus = '[data-challenge-action="teacher"]';
             break;
         case 'reset':
             if (!review || review.requester || !confirm('이 학급의 새 수업을 시작하고 판정 챌린지 사용 기록을 초기화할까요?')) return;
             challengeLesson = { startedAt: Math.max(Date.now(), challengeLesson.startedAt + 1), used: [] };
-            focus = '[name="challenge-requester"]';
+            focus = '[data-challenge-action="register"]:enabled, [data-challenge-action="cancel"]';
             break;
         case 'cancel':
         case 'resume':
@@ -2741,7 +2751,10 @@ function restoreMatch(state, pause = false) {
             if (pending && pending.id === wantedTimer.id && pending.sourceStartedAt === wantedTimer.startedAt && wantedTimer.position === 0 && wantedTimer.running) wantedTimer = timerModel;
             else pendingRemoteTimerStart = null;
             timerModel = wantedTimer;
-            if (timerModel.challenge) timerModel.running = false;
+            if (timerModel.challenge) {
+                timerModel.running = false;
+                timerModel.challenge.participantNos ??= getChallengeParticipantNumbers();
+            }
             renderTimerChallenge();
             if (startFromBeginning) {
                 pendingRemoteTimerStart = { id: timerModel.id, sourceStartedAt: timerModel.startedAt };

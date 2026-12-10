@@ -1,24 +1,42 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { challengeTally, mergeChallengeLesson } from '../challenge.js';
+import { challengeParticipants, challengePanel, challengeTally, mergeChallengeLesson, nextChallengeVote } from '../challenge.js';
 
-test('a challenge waits for all referees and only uses the teacher vote to break a tie', () => {
-    const review = { referees: [{ no: 1 }, { no: 2 }, { no: 3 }], votes: { 1: 'uphold', 2: 'overturn' }, teacherVote: 'overturn' };
+test('an even panel waits for the teacher, and an odd panel counts student votes only', () => {
+    const review = { referees: [{ no: 1 }, { no: 2 }], votes: { 1: 'out', 2: 'noOut' }, teacherVote: null };
     assert.equal(challengeTally(review).decision, null);
-    review.votes[3] = 'unsure';
-    assert.equal(challengeTally({ ...review, teacherVote: null }).decision, null);
-    assert.equal(challengeTally(review).decision, 'overturn');
-    review.votes[3] = 'uphold';
-    assert.equal(challengeTally(review).decision, 'uphold');
+    review.teacherVote = 'noOut';
+    assert.equal(challengeTally(review).decision, 'noOut');
+    review.referees.push({ no: 3 });
+    assert.equal(challengeTally(review).decision, null);
+    review.votes[3] = 'out';
+    assert.equal(challengeTally(review).decision, 'out');
 });
 
-test('the teacher makes the final decision when every referee abstains or no referee is appointed', () => {
-    for (const referees of [[], [{ no: 1 }]]) {
-        const review = { referees, votes: { 1: 'unsure' }, teacherVote: null };
-        assert.equal(challengeTally(review).tied, true);
-        assert.equal(challengeTally(review).decision, null);
-        assert.equal(challengeTally({ ...review, teacherVote: 'uphold' }).decision, 'uphold');
-    }
+test('the teacher votes alone with no student referees and taps alternate between the two decisions', () => {
+    const review = { requester: { name: '선수' }, referees: [], votes: {}, teacherVote: null };
+    const panel = challengePanel(review, [], { used: [] });
+    assert.match(panel, /data-challenge-action="teacher"/);
+    assert.doesNotMatch(panel, /data-challenge-action="vote"/);
+    assert.equal(challengeTally(review).decision, null);
+    review.teacherVote = nextChallengeVote(review.teacherVote);
+    assert.equal(challengeTally(review).decision, 'out');
+    review.teacherVote = nextChallengeVote(review.teacherVote);
+    assert.equal(challengeTally(review).decision, 'noOut');
+});
+
+test('only attending match participants appear and used request avatars are disabled', () => {
+    const students = [
+        { no: 1, name: '참가 학생', attendance: true, customAvatar: 'images/player.webp' },
+        { no: 2, name: '대기 학생', attendance: true },
+        { no: 3, name: '불참 학생', attendance: false },
+    ];
+    const numbers = [1, 3];
+    assert.deepEqual(challengeParticipants(students, numbers), [students[0]]);
+    const html = challengePanel({ requester: null, participantNos: numbers }, students, { used: [1] });
+    assert.match(html, /data-student="1"[^>]*disabled/);
+    assert.match(html, /images\/player\.webp/);
+    assert.doesNotMatch(html, /대기 학생|불참 학생/);
 });
 
 test('lesson usage is combined across paired screens and stale state cannot undo a new lesson', () => {

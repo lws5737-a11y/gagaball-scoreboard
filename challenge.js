@@ -1,19 +1,23 @@
 import { escapeHTML } from './app-utils.js';
 
-const labels = { uphold: '기존 판정 유지', overturn: '판정 변경', unsure: '못 봄' };
+const labels = { out: '아웃', noOut: '노아웃' };
+
 export function challengeTally(review) {
-    let uphold = 0, overturn = 0, unsure = 0;
-    for (const referee of review.referees) {
-        const vote = review.votes[referee.no];
-        if (vote === 'uphold') uphold++;
-        if (vote === 'overturn') overturn++;
-        if (vote === 'unsure') unsure++;
-    }
-    const complete = uphold + overturn + unsure === review.referees.length;
-    const tied = complete && uphold === overturn;
-    const teacherVote = tied && ['uphold', 'overturn'].includes(review.teacherVote) ? review.teacherVote : null;
-    const decision = !complete ? null : tied ? teacherVote : uphold > overturn ? 'uphold' : 'overturn';
-    return { uphold, overturn, unsure, complete, tied, decision };
+    const votes = review.referees.map(referee => review.votes[referee.no]);
+    if (review.referees.length % 2 === 0) votes.push(review.teacherVote);
+    const out = votes.filter(vote => vote === 'out').length;
+    const noOut = votes.filter(vote => vote === 'noOut').length;
+    const decision = out + noOut < votes.length ? null : out > noOut ? 'out' : 'noOut';
+    return { out, noOut, decision };
+}
+
+export function nextChallengeVote(vote) {
+    return vote === 'out' ? 'noOut' : 'out';
+}
+
+export function challengeParticipants(students, numbers) {
+    const participating = new Set(numbers.map(Number));
+    return students.filter(student => student.attendance && participating.has(Number(student.no)));
 }
 
 export function mergeChallengeLesson(local, incoming) {
@@ -23,51 +27,55 @@ export function mergeChallengeLesson(local, incoming) {
     return { startedAt: left.startedAt, used: [...new Set([...left.used, ...right.used])] };
 }
 
-const button = (label, action, attrs = '') => '<button type="button" class="challenge-button" data-challenge-action="' + action + '" ' + attrs + '>' + label + '</button>';
+const actionButton = (label, action, attrs = '') => '<button type="button" class="challenge-button" data-challenge-action="' + action + '" ' + attrs + '>' + label + '</button>';
+
+function avatarButton(person, action, label, { disabled = false, vote = '' } = {}) {
+    const avatar = person.customAvatar
+        ? `<img src="${escapeHTML(person.customAvatar)}" alt="" loading="lazy">`
+        : '<span class="challenge-avatar-fallback" aria-hidden="true">👤</span>';
+    return `<button type="button" class="challenge-avatar" data-challenge-action="${action}"
+        data-student="${person.no}" data-vote="${vote}" ${disabled ? 'disabled data-unavailable="true"' : ''}>
+        ${avatar}<strong>${escapeHTML(person.name)}</strong><span>${label}</span></button>`;
+}
 
 export function challengePanel(review, students, lesson) {
     if (!review) return '';
     const heading = '<h2>가가볼 판정 챌린지</h2>';
     if (review.requester === null) {
+        const players = challengeParticipants(students, review.participantNos || []);
         const used = new Set(lesson.used);
-        const attending = students.filter(student => student.attendance);
-        const options = attending.map(student => {
-            const no = Number(student.no);
-            const usedAlready = used.has(no);
-            return `<option value="${no}" ${usedAlready ? 'disabled' : ''}>${escapeHTML(student.name)} (${no}번)${usedAlready ? ' · 사용 완료' : ''}</option>`;
+        const choices = players.map(student => {
+            const usedAlready = used.has(Number(student.no));
+            return avatarButton(student, 'register', usedAlready ? '사용 완료' : '요청 가능', { disabled: usedAlready });
         }).join('');
-        const canSubmit = attending.some(student => !used.has(Number(student.no)));
-        return heading + `<p>경기와 타이머가 멈췄습니다. 학생당 수업 1회 요청할 수 있습니다.</p>
-            <label>요청 학생 <select name="challenge-requester"><option value="">학생 선택</option>${options}</select></label>
-            ${!canSubmit ? '<p>요청 가능한 참석 학생이 없습니다.</p>' : ''}
-            <div class="challenge-actions">${button('요청 접수', 'register', canSubmit ? '' : 'disabled data-unavailable="true"')}
-            ${button('요청 취소', 'cancel')}
-            ${used.size ? button('새 수업 시작', 'reset') : ''}</div>`;
+        return heading + `<p>판정 챌린지를 요청한 참가 학생의 아바타를 선택하세요. 수업당 1회 요청할 수 있습니다.</p>
+            ${players.length ? '<div class="challenge-avatar-grid">' + choices + '</div>'
+                : '<p>현재 경기의 참가 명단이 없습니다. 선수 추첨 또는 팀전 시작 후 이용할 수 있습니다.</p>'}
+            <div class="challenge-actions">${actionButton('요청 취소', 'cancel')}
+            ${used.size ? actionButton('새 수업 시작', 'reset') : ''}</div>`;
     }
     const tally = challengeTally(review);
-    const rows = review.referees.map(referee => `<fieldset class="challenge-vote">
-        <legend>${escapeHTML(referee.name)} (${referee.no}번)</legend><div class="challenge-actions">
-        ${Object.entries(labels).map(([vote, label]) => button(label, 'vote',
-            `data-referee="${referee.no}" data-vote="${vote}" aria-pressed="${review.votes[referee.no] === vote}"`)).join('')}
-        </div></fieldset>`).join('');
-    const teacher = tally.tied ? `<fieldset class="challenge-vote challenge-teacher">
-        <legend>${review.referees.length ? '동수 · 교사 결정표' : '학생 심판 없음 · 교사 판정'}</legend>
-        <div class="challenge-actions">${['uphold', 'overturn'].map(vote => button(labels[vote], 'teacher',
-            `data-vote="${vote}" aria-pressed="${review.teacherVote === vote}"`)).join('')}</div></fieldset>` : '';
+    const cards = review.referees.map(referee => {
+        const student = students.find(person => Number(person.no) === referee.no);
+        const vote = review.votes[referee.no];
+        return avatarButton({ ...referee, customAvatar: student?.customAvatar }, 'vote', labels[vote] || '미입력', { vote });
+    });
+    if (review.referees.length % 2 === 0) {
+        cards.push(avatarButton({ no: '', name: '교사', customAvatar: 'images/pe-teacher.webp' }, 'teacher',
+            labels[review.teacherVote] || '미입력', { vote: review.teacherVote || '' }));
+    }
     return heading + `<p>요청 학생 · <strong>${escapeHTML(review.requester.name)}</strong></p>
-        ${rows ? '<p>심판단이 동시에 판단을 밝힌 뒤 교사가 기록합니다.</p>' : ''}
-        ${rows}${teacher}
-        <p role="status">학생 표 · 유지 ${tally.uphold} · 변경 ${tally.overturn} · 못 봄 ${tally.unsure}
-        ${tally.tied && tally.decision ? '<br>교사 1표 · ' + labels[tally.decision] : ''}
+        <p>아바타를 누르면 아웃과 노아웃이 번갈아 표시됩니다.</p>
+        <div class="challenge-avatar-grid">${cards.join('')}</div>
+        <p role="status">아웃 ${tally.out}표 · 노아웃 ${tally.noOut}표
         ${tally.decision ? '<strong class="challenge-result">최종 판정 · ' + labels[tally.decision] + '</strong>' : ''}</p>
-        <div class="challenge-actions">${button('경기 재개', 'resume', tally.decision ? '' : 'disabled data-unavailable="true"')}</div>`;
+        <div class="challenge-actions">${actionButton('경기 재개', 'resume', tally.decision ? '' : 'disabled data-unavailable="true"')}</div>`;
 }
 
 export function bindChallengeControls(root, act) {
     root.addEventListener('click', event => {
         const target = event.target.closest('button[data-challenge-action]');
         if (!target || target.disabled) return;
-        const requester = target.closest('.challenge-panel')?.querySelector('[name="challenge-requester"]');
-        act(target.dataset.challengeAction, Number(requester?.value || target.dataset.referee), target.dataset.vote);
+        act(target.dataset.challengeAction, Number(target.dataset.student));
     });
 }

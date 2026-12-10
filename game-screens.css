@@ -246,10 +246,17 @@ html[data-console=compact] .picker-student img { display:none; }
 .challenge-panel h2 { margin:.3rem 0 .6rem; font-size:clamp(1.3rem, 4vw, 2rem); font-weight:900; }
 .challenge-panel p, .challenge-panel label { display:block; margin:.55rem 0; }
 .challenge-clock { color:#92400e; font-weight:800; }
-.challenge-panel select { max-width:100%; margin:.25rem; padding:.5rem; border:1px solid #64748b; border-radius:.5rem; background:white; color:inherit; }
-.challenge-vote { min-width:0; margin:.6rem 0; padding:.5rem; border:1px solid #cbd5e1; border-radius:.6rem; }
-.challenge-vote legend { padding:0 .3rem; font-weight:800; }
-.challenge-teacher { border-color:#b45309; background:#fffbeb; }
+.challenge-avatar-grid { display:grid; grid-template-columns:repeat(auto-fill,minmax(100px,1fr)); gap:.6rem; margin:.75rem 0; }
+.challenge-panel .challenge-avatar { display:grid; justify-items:center; gap:.25rem; min-width:0; padding:.55rem .3rem; border:1px solid #94a3b8; border-radius:.75rem; background:white; color:#0f172a; }
+.challenge-avatar img, .challenge-avatar-fallback { width:3.5rem; height:3.5rem; border-radius:50%; object-fit:cover; }
+.challenge-avatar-fallback { display:grid; place-items:center; background:#e2e8f0; font-size:1.4rem; }
+.challenge-avatar strong { overflow-wrap:anywhere; }
+.challenge-avatar span:last-child { font-size:.8rem; font-weight:800; }
+.challenge-panel .challenge-avatar[data-vote="out"] { border-color:#dc2626; background:#fee2e2; color:#991b1b; }
+.challenge-panel .challenge-avatar[data-vote="noOut"] { border-color:#0284c7; background:#e0f2fe; color:#075985; }
+.challenge-avatar:hover:not(:disabled) { background:#eff6ff; }
+.challenge-avatar:focus-visible { outline:3px solid #2563eb; outline-offset:2px; }
+.challenge-avatar:disabled { opacity:.5; cursor:not-allowed; }
 .challenge-actions { display:flex; flex-wrap:wrap; gap:.4rem; }
 .challenge-panel .challenge-button { min-height:40px; padding:.4rem .65rem; border:1px solid #94a3b8; border-radius:.5rem; background:#fff; color:#0f172a; font:inherit; font-weight:800; }
 .challenge-panel .challenge-button:hover:not(:disabled) { background:#e0f2fe; }
