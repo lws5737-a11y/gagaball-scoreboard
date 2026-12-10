@@ -201,4 +201,22 @@ html[data-console=compact] .picker-student img { display:none; }
 .gagaball-comic-dialog::backdrop { background:rgb(15 23 42 / .78); }
 .gagaball-comic-toolbar { position:sticky; top:0; display:flex; justify-content:space-between; align-items:center; gap:.75rem; padding:.5rem .75rem; border-bottom:1px solid #e2e8f0; background:#fffaf0; }
 .gagaball-comic-toolbar h2 { font-size:clamp(1rem, 2.4vw, 1.35rem); font-weight:800; }
-.gagaball-comic-dialog img { display:block; width:100%; height:auto; }
+.gagaball-comic-navigation { display:flex; gap:.4rem; }
+.gagaball-comic-navigation [hidden] { display:none; }
+.gagaball-comic-dialog img:not([hidden]) { display:block; width:100%; height:auto; }
+.gagaball-comic-list { padding:.75rem; }
+.gagaball-comic-list li + li { margin-top:.5rem; }
+.gagaball-comic-list button {
+    display:flex;
+    align-items:center;
+    gap:.75rem;
+    width:100%;
+    min-height:48px;
+    padding:.75rem;
+    border:1px solid #ddd6b7;
+    border-radius:.65rem;
+    background:#fff;
+    text-align:left;
+}
+.gagaball-comic-list button:hover, .gagaball-comic-list button:focus-visible { background:#fef3c7; }
+.gagaball-comic-list span { flex:none; color:#92400e; font-weight:800; }

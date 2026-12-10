@@ -5,7 +5,48 @@ export function nextTeamScroll(top, min, max, direction, elapsed) {
     return { top: next, direction: next >= max ? -1 : next <= min ? 1 : direction, edge: next >= max || next <= min };
 }
 
+function mountComicViewer() {
+    const opener = document.getElementById('open-gagaball-comic');
+    const dialog = document.getElementById('gagaball-comic-dialog');
+    const heading = document.getElementById('gagaball-comic-title');
+    const list = document.getElementById('gagaball-comic-list');
+    const image = document.getElementById('gagaball-comic-image');
+    const back = document.getElementById('gagaball-comic-back');
+    const episodes = list.querySelectorAll('[data-comic-src]');
+    let selectedEpisode;
+
+    function showList() {
+        heading.textContent = opener.textContent;
+        image.hidden = true;
+        back.hidden = true;
+        list.hidden = false;
+        dialog.scrollTop = 0;
+    }
+
+    opener.addEventListener('click', () => {
+        showList();
+        dialog.showModal();
+        episodes[0]?.focus();
+    });
+    back.addEventListener('click', () => {
+        showList();
+        selectedEpisode?.focus();
+    });
+    for (const episode of episodes) episode.addEventListener('click', () => {
+        selectedEpisode = episode;
+        heading.textContent = episode.querySelector('span').textContent + ' · ' + episode.querySelector('strong').textContent;
+        image.alt = episode.dataset.comicAlt;
+        image.src = episode.dataset.comicSrc;
+        list.hidden = true;
+        back.hidden = false;
+        image.hidden = false;
+        dialog.scrollTop = 0;
+        back.focus();
+    });
+}
+
 export function mountGameScreens(api) {
+    mountComicViewer();
     const modal = document.createElement('div');
     modal.id = 'player-picker';
     modal.className = 'gaga-modal-overlay';

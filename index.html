@@ -103,7 +103,7 @@ Google 계정으로 시작하기
 <span id="user-email" class="text-[10px] sm:text-xs text-slate-300 hidden sm:inline font-bold"></span>
 <div class="header-account-actions">
 <button onclick="window.signOutApp()" class="bg-red-600 text-white px-3 py-1.5 rounded-lg text-xs font-bold hover:bg-red-700 border border-red-800 shadow-sm transition whitespace-nowrap">로그아웃</button>
-<button type="button" id="open-gagaball-comic" aria-haspopup="dialog" aria-controls="gagaball-comic-dialog" onclick="document.getElementById('gagaball-comic-dialog').showModal()" class="gagaball-comic-button">가가볼 4컷 만화</button>
+<button type="button" id="open-gagaball-comic" aria-haspopup="dialog" aria-controls="gagaball-comic-dialog" class="gagaball-comic-button">가가볼 4컷 만화</button>
 </div>
 </div>
 </div>
@@ -111,10 +111,17 @@ Google 계정으로 시작하기
 
 <dialog id="gagaball-comic-dialog" class="gagaball-comic-dialog" aria-labelledby="gagaball-comic-title">
     <form method="dialog" class="gagaball-comic-toolbar">
-        <h2 id="gagaball-comic-title">가가볼의 훈훈한(?) 무승부</h2>
-        <button type="submit" class="game-action secondary-action" autofocus>닫기</button>
+        <h2 id="gagaball-comic-title">가가볼 4컷 만화</h2>
+        <div class="gagaball-comic-navigation">
+            <button type="button" id="gagaball-comic-back" class="game-action secondary-action" hidden>목록</button>
+            <button type="submit" class="game-action secondary-action">닫기</button>
+        </div>
     </form>
-    <img src="images/gagaball-four-panel-comic.png" width="1199" height="1312" loading="lazy" alt="개인전에 함께 뽑힌 두 학생. 남학생이 다른 세 선수를 연달아 아웃시킨 뒤 자기 정강이를 가리킨다. 여학생은 공을 치려다 멈추고 남학생을 바라본다. 두 학생이 살아남아 무승부로 끝난다.">
+    <ul id="gagaball-comic-list" class="gagaball-comic-list">
+        <li><button type="button" data-comic-src="images/gagaball-four-panel-comic.png" data-comic-alt="개인전에 함께 뽑힌 두 학생. 남학생이 다른 세 선수를 연달아 아웃시킨 뒤 자기 정강이를 가리킨다. 여학생은 공을 치려다 멈추고 남학생을 바라본다. 두 학생이 살아남아 무승부로 끝난다."><span>1화</span><strong>가가볼의 훈훈한(?) 무승부</strong></button></li>
+        <li><button type="button" data-comic-src="images/gagaball-four-panel-comic-02.png" data-comic-alt="공이 닿았는지를 두고 두 선수의 의견이 갈리고 심판은 경기를 계속한다. 경기가 끝나자 두 선수가 다툰다. 선생님이 말한다. 판정은 심판과 심판의 대상이 된 본인이 해. 어필은 할수있어요. 다만 내 판단을 강요하거나 격렬한 항의, 몸싸움은 금지!! 두 학생은 화해한다."><span>2화</span><strong>공은 스쳤을까?</strong></button></li>
+    </ul>
+    <img id="gagaball-comic-image" alt="" hidden>
 </dialog>
 
 <main id="main-container" class="max-w-[98%] mx-auto p-2 sm:p-4 space-y-6 mt-32 xl:mt-20 w-full transition-all duration-300">
