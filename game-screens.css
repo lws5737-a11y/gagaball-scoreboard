@@ -192,3 +192,13 @@ html[data-console=compact] .picker-student img { display:none; }
     from { transform:perspective(500px) rotateY(-18deg) translateY(3px); }
     to { transform:perspective(500px) rotateY(18deg) translateY(-3px); }
 }
+
+.header-account-actions { display:flex; flex-direction:column; align-items:flex-end; gap:.25rem; }
+.gagaball-comic-button { padding:.4rem .7rem; border:1px solid #cbd5e1; border-radius:.5rem; background:#fef3c7; color:#78350f; font-size:.75rem; font-weight:800; white-space:nowrap; }
+.gagaball-comic-button:hover { background:#fde68a; }
+.gagaball-comic-button:focus-visible { outline:3px solid #a78bfa; outline-offset:2px; }
+.gagaball-comic-dialog { width:min(48rem, calc(100% - 1.5rem)); max-height:90dvh; margin:auto; padding:0; border:1px solid #cbd5e1; border-radius:1rem; overflow:auto; overscroll-behavior:contain; background:#fffaf0; color:#1e293b; }
+.gagaball-comic-dialog::backdrop { background:rgb(15 23 42 / .78); }
+.gagaball-comic-toolbar { position:sticky; top:0; display:flex; justify-content:space-between; align-items:center; gap:.75rem; padding:.5rem .75rem; border-bottom:1px solid #e2e8f0; background:#fffaf0; }
+.gagaball-comic-toolbar h2 { font-size:clamp(1rem, 2.4vw, 1.35rem); font-weight:800; }
+.gagaball-comic-dialog img { display:block; width:100%; height:auto; }

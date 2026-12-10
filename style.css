@@ -543,7 +543,7 @@ body.app-header-visible #manage-modal {
         text-overflow: ellipsis;
     }
 
-    #header-utilities > button:last-child {
+    #header-utilities .header-account-actions > button:first-child {
         padding: 0.45rem 0.55rem !important;
     }
 
