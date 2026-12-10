@@ -281,3 +281,50 @@ export function readToggle(key, fallback) {
 export function saveToggle(key, enabled) {
     try { localStorage.setItem(key, String(enabled)); } catch { /* Keep the in-memory preference. */ }
 }
+
+export function buildBalancedTeams(participants, numTeams) {
+    const points = student => Number(student.score) || 0;
+    const ranked = participants.map(student => ({ student, tie: Math.random() }))
+        .sort((a, b) => points(b.student) - points(a.student) || a.tie - b.tie);
+    const teams = Array.from({ length: numTeams }, (_, i) => ({ id: i + 1, members: [], score: 0 }));
+    for (let start = 0; start < ranked.length; start += numTeams) {
+        const remaining = [...teams];
+        for (const { student } of ranked.slice(start, start + numTeams)) {
+            const genderCount = team => team.members.filter(member => member.gender === student.gender).length;
+            const [choice] = remaining.map(team => ({ team, tie: Math.random() }))
+                .sort((a, b) => a.team.score - b.team.score || genderCount(a.team) - genderCount(b.team) || a.tie - b.tie);
+            choice.team.members.push(student);
+            choice.team.score += points(student);
+            remaining.splice(remaining.indexOf(choice.team), 1);
+        }
+    }
+
+    // If every appointed referee plays in one matchup, exchange two players.
+    // Prefer the same ranking band, then the smallest difference in points.
+    const matchup = team => Math.floor((team.id - 1) / 2);
+    const refereeTeams = teams.filter(team => team.members.some(student => student.isReferee));
+    if (numTeams > 2 && participants.filter(student => student.isReferee).length >= 2
+        && new Set(refereeTeams.map(matchup)).size === 1) {
+        let best;
+        for (const source of refereeTeams) {
+            source.members.forEach((ref, i) => {
+                if (!ref.isReferee) return;
+                for (const target of teams.filter(team => matchup(team) !== matchup(source))) {
+                    target.members.forEach((other, j) => {
+                        const bandGap = Math.abs(i - j);
+                        const pointGap = Math.abs(points(ref) - points(other));
+                        if (!best || bandGap < best.bandGap || (bandGap === best.bandGap && pointGap < best.pointGap)) {
+                            best = { source, target, i, j, bandGap, pointGap };
+                        }
+                    });
+                }
+            });
+        }
+        if (best) {
+            const { source, target, i, j } = best;
+            [source.members[i], target.members[j]] = [target.members[j], source.members[i]];
+        }
+    }
+    return teams.map(team => ({ ...team, score: 0, targetSize: team.members.length,
+        members: team.members.map(student => ({ ...student, isKing: false })) }));
+}
