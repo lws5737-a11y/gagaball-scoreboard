@@ -64,6 +64,25 @@ export function mountConsole(api) {
         if (error) { message = error; render(); return false; }
         return true;
     };
+    const mirrorBoard = $('mirror-board');
+    let scrollDirection = 1;
+    let resumeScrollAt = 0;
+    function pauseMirrorScroll() {
+        resumeScrollAt = performance.now() + 2000;
+    }
+    mirrorBoard.addEventListener('touchmove', pauseMirrorScroll, { passive:true });
+    mirrorBoard.addEventListener('wheel', pauseMirrorScroll, { passive:true });
+    function scrollMirrorRoster() {
+        if (document.hidden || root.hidden || mirrorBoard.hidden || !mirrorBoard.classList.contains('mirror-roster')) return;
+        const limit = mirrorBoard.scrollHeight - mirrorBoard.clientHeight;
+        if (limit <= 1 || performance.now() < resumeScrollAt) return;
+        const next = mirrorBoard.scrollTop + scrollDirection * Math.max(2, mirrorBoard.clientHeight / 85);
+        mirrorBoard.scrollTop = Math.min(limit, Math.max(0, next));
+        if (next >= limit || next <= 0) {
+            scrollDirection = next >= limit ? -1 : 1;
+            pauseMirrorScroll();
+        }
+    }
     function render() {
         const state = api.get();
         const mirror = mode === 'mirror';
@@ -80,6 +99,7 @@ export function mountConsole(api) {
             const players = match.drawOpen ? match.players.map(no=>state.students.find(s=>s.no===no)).filter(Boolean) : state.students.filter(s=>s.attendance);
             const roster = !match.timer && !teams.length && !match.drawOpen;
             $('mirror-board').classList.toggle('mirror-roster', roster);
+            mirrorBoard.dataset.result = match.timer || roster ? '' : teams.length ? 'teams' : 'draw';
             const card = student => `<article class="mirror-card" data-gender="${h(student.gender)}">
                 ${roster ? '<small>참석</small>' : ''}<img src="${h(api.displayAvatar(student))}" alt="" decoding="async">
                 <strong>${h(student.name)}</strong><b>${h(student.score ?? 0)}</b>
@@ -87,12 +107,14 @@ export function mountConsole(api) {
             const title = match.champions ? '왕중왕전' : teams.length ? '팀전' : match.drawOpen ? '개인전 참가 선수' : '참가 학생';
             const board = (roster ? '<div class="mirror-brand">🏟️ 동산초 가가볼 콜로세움</div>' : '') + '<header><h2>'+h(state.currentClass)+' · '+title+'</h2></header>' + (match.timer
                 ? '<strong id="mirror-clock"></strong>'
-                : teams.length ? visibleTeams.map(team=>'<section><h3>'+team.id+'팀 · '+team.score+'점</h3><div class="mirror-grid">'+team.members.map(member=>card(state.students.find(s=>s.no===member.no)||member)).join('')+'</div></section>').join('')
+                : teams.length ? '<div class="mirror-teams">'+visibleTeams.map(team=>'<section><h3>'+team.id+'팀 · '+team.score+'점</h3><div class="mirror-grid">'+team.members.map(member=>card(state.students.find(s=>s.no===member.no)||member)).join('')+'</div></section>').join('')+'</div>'
                 : '<div class="mirror-grid">'+players.map(card).join('')+'</div>');
             if (board !== $('mirror-board').dataset.markup) {
                 $('mirror-board').innerHTML = board;
                 $('mirror-board').dataset.markup = board;
-                $('mirror-board').scrollTop = 0;
+                mirrorBoard.scrollTop = 0;
+                scrollDirection = 1;
+                pauseMirrorScroll();
             }
         }
         focusedMatch = state.match.teamIndex ?? -1;
@@ -456,6 +478,7 @@ export function mountConsole(api) {
     window.addEventListener('online',()=>{message='';if(!roomCode || restoringConnection)resumeConnection();else heartbeat();if(queuedState)publish();render();});
     document.addEventListener('visibilitychange',()=>{if(!document.hidden){if(!roomCode || restoringConnection)resumeConnection();else heartbeat();}});
     setInterval(tick,250);
+    setInterval(scrollMirrorRoster, 80);
     function heartbeat(){if(!navigator.onLine)return;if(restoringConnection){resumeConnection();return;}if(!roomCode||!role)return;editRoom(current=>{
         if(!current||current.expiresAt<Date.now())throw new Error('연결이 만료되었습니다.');
         if(role==='controller'&&current.controller!==client)throw new Error('제어권이 변경되었습니다.');

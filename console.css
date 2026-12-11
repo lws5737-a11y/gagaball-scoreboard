@@ -95,3 +95,16 @@ html[data-tv-text=large] .rank-page-card { min-height:108px; }
     .mirror-roster .mirror-card strong { font-size:clamp(11px,1.65vw,38px); }
     .mirror-roster .mirror-card b { font-size:clamp(17px,2.8vw,64px); }
 }
+
+#mirror-board[data-result="teams"], #mirror-board[data-result="draw"] { background:#f4f7fb; color:#19344b; }
+#mirror-board[data-result]:not([data-result=""]) header { color:#17324f; }
+.mirror-teams { display:grid; gap:1vw; }
+.mirror-teams section { min-width:0; padding:1vmin; border:1px solid #c6d7e7; border-radius:10px; background:white; }
+@media (orientation:landscape) {
+    .mirror-teams { grid-template-columns:repeat(2,minmax(0,1fr)); }
+    .mirror-teams .mirror-grid { grid-template-columns:repeat(2,minmax(0,1fr)); }
+    #mirror-board[data-result="draw"] .mirror-grid { grid-template-columns:repeat(4,minmax(0,1fr)); }
+    #mirror-board[data-result]:not([data-result=""]) .mirror-card { grid-template-columns:40% minmax(0,1fr); align-items:center; min-height:22vmin; gap:.5vmin; padding:1vmin; }
+    #mirror-board[data-result]:not([data-result=""]) .mirror-card img { grid-row:span 2; width:min(100%,17vmin); }
+    #mirror-board[data-result]:not([data-result=""]) .mirror-card strong { font-size:clamp(13px,3.8vmin,36px); }
+}
