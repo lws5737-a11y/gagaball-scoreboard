@@ -78,12 +78,14 @@ export function mountConsole(api) {
             const teams = match.view === 'team' ? match.teams : [];
             const visibleTeams = match.teamIndex >= 0 ? teams.slice(match.teamIndex*2,match.teamIndex*2+2) : teams;
             const players = match.drawOpen ? match.players.map(no=>state.students.find(s=>s.no===no)).filter(Boolean) : state.students.filter(s=>s.attendance);
+            const roster = !match.timer && !teams.length && !match.drawOpen;
+            $('mirror-board').classList.toggle('mirror-roster', roster);
             const card = student => `<article class="mirror-card" data-gender="${h(student.gender)}">
-                <img src="${h(api.displayAvatar(student))}" alt="" decoding="async">
+                ${roster ? '<small>참석</small>' : ''}<img src="${h(api.displayAvatar(student))}" alt="" decoding="async">
                 <strong>${h(student.name)}</strong><b>${h(student.score ?? 0)}</b>
             </article>`;
             const title = match.champions ? '왕중왕전' : teams.length ? '팀전' : match.drawOpen ? '개인전 참가 선수' : '참가 학생';
-            const board = '<header><h2>'+h(state.currentClass)+' · '+title+'</h2></header>' + (match.timer
+            const board = (roster ? '<div class="mirror-brand">🏟️ 동산초 가가볼 콜로세움</div>' : '') + '<header><h2>'+h(state.currentClass)+' · '+title+'</h2></header>' + (match.timer
                 ? '<strong id="mirror-clock"></strong>'
                 : teams.length ? visibleTeams.map(team=>'<section><h3>'+team.id+'팀 · '+team.score+'점</h3><div class="mirror-grid">'+team.members.map(member=>card(state.students.find(s=>s.no===member.no)||member)).join('')+'</div></section>').join('')
                 : '<div class="mirror-grid">'+players.map(card).join('')+'</div>');

@@ -81,3 +81,17 @@ html[data-tv-text=large] .rank-page-card { min-height:108px; }
 .mirror-card b { font-size:clamp(30px,8vmin,64px); color:#bb302a; font-variant-numeric:tabular-nums; }
 #mirror-clock { display:grid; place-items:center; min-height:60dvh; font-size:clamp(80px,48vmin,380px); line-height:1; color:#ffd765; font-variant-numeric:tabular-nums; }
 #console-root #mirror-toggle { position:fixed; bottom:max(8px,env(safe-area-inset-bottom)); left:max(12px,env(safe-area-inset-left)); z-index:20005; background:#17324f; color:white; }
+
+#mirror-board.mirror-roster { background:#fff; color:#203247; }
+.mirror-roster .mirror-brand { background:#1e293b; color:white; font-weight:850; padding:.45em .8em; border-radius:6px; }
+#mirror-board.mirror-roster header { color:#2563ba; }
+.mirror-roster .mirror-card small { background:#187b42; color:white; border-radius:4px; padding:.2em .45em; font-weight:800; }
+@media (orientation:landscape) {
+    #mirror-board.mirror-roster { padding:1vmin max(1vw,env(safe-area-inset-right)) 58px max(1vw,env(safe-area-inset-left)); }
+    .mirror-roster .mirror-grid { grid-template-columns:repeat(8,minmax(0,1fr)); gap:.65vw; }
+    .mirror-roster .mirror-card { padding:.55vw .2vw; gap:.35vw; border-width:max(1px,.15vw); border-radius:.65vw; }
+    .mirror-roster .mirror-card small { font-size:clamp(8px,1vw,18px); }
+    .mirror-roster .mirror-card img { width:5.5vw; max-width:95%; }
+    .mirror-roster .mirror-card strong { font-size:clamp(11px,1.65vw,38px); }
+    .mirror-roster .mirror-card b { font-size:clamp(17px,2.8vw,64px); }
+}
