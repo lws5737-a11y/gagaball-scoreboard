@@ -70,3 +70,12 @@ html[data-tv-text=large] .rank-page-score { font-size:clamp(1.5rem,2vw,2.7rem); 
 html[data-tv-text=large] .rank-page-card { min-height:108px; }
 @media(max-width:380px) { #teacher-console { padding-left:10px;padding-right:10px; }.console-score button {width:44px}.console-student strong{font-size:18px}.console-score{gap:3px} }
 .console-student.draw-complete { background:#fff3cc; box-shadow:inset 5px 0 #b45309; } .console-student.draw-complete small { color:#78350f; font-weight:900; }
+#mirror-board { position:fixed; inset:0; overflow:auto; background:#101e35; color:white; padding:12px max(18px,env(safe-area-inset-right)) 65px max(18px,env(safe-area-inset-left)); }
+#mirror-board header { color:#a5d8ff; }
+#mirror-board h2,#mirror-board h3 { font-size:clamp(20px,4vmin,38px); font-weight:850; margin:.3em 0; }
+.mirror-grid { display:grid; grid-template-columns:repeat(auto-fit,minmax(min(100%,10rem),1fr)); gap:8px; }
+.mirror-grid article { display:flex; align-items:center; justify-content:space-between; gap:.35em; padding:.45em; border-radius:12px; background:#243853; font-size:clamp(24px,7vmin,58px); line-height:1.1; }
+.mirror-grid strong { overflow-wrap:anywhere; }
+.mirror-grid b { color:#ffd765; font-variant-numeric:tabular-nums; }
+#mirror-clock { display:grid; place-items:center; min-height:60dvh; font-size:clamp(80px,48vmin,380px); line-height:1; color:#ffd765; font-variant-numeric:tabular-nums; }
+#console-root #mirror-toggle { position:fixed; bottom:max(8px,env(safe-area-inset-bottom)); left:max(12px,env(safe-area-inset-left)); z-index:20005; background:#17324f; color:white; }
