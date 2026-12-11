@@ -5,20 +5,20 @@ import { bindChallengeControls, challengePanel, mergeChallengeLesson } from './c
 
 export function mountConsole(api) {
     const root = document.getElementById('console-root');
-    let mode = localStorage.getItem('gaga-screen-mode') || (innerWidth < 700 ? 'phone' : 'classic');
+    let mode = localStorage.getItem('gaga-screen-mode') || (innerWidth < 700 ? 'phone' : 'tv');
     let page = 'players', selected = new Set(), roomCode = '', role = '', unsubscribe = null, room = null;
     let sending = false, queuedState = null, publishTimer, lastApplied = -1, message = '', focusedMatch = -1;
     let pendingRestore = null, restoringConnection = false;
     let connectionVersion = 0, creatingRoom = false;
     let verifiedCreation = false, renderedPage = '', resuming = false;
     let client = sessionStorage.getItem('gaga-device');
-    let mirrorControls = false;
+
     if (!client) { client = crypto.randomUUID(); sessionStorage.setItem('gaga-device', client); }
     const button = (label, action, args = [], extra = '') => `<button type="button" data-action="${action}" data-args="${h(JSON.stringify(args))}" ${extra}>${label}</button>`;
     root.innerHTML = `<div class="console-tools"><button id="console-toggle" type="button" aria-expanded="false">진행 도구</button><span id="console-link-state" role="status"></span></div>
       <section id="console-settings" hidden aria-label="화면과 연결 설정">
         <h2>가가볼 진행 도구</h2><div id="console-code-panel" hidden><span>스마트폰에 입력할 TV 연결 코드</span><strong id="console-code-display"></strong></div><p id="console-settings-status" role="status"></p>
-        <label>화면 <select id="console-mode"><option value="classic">기존 화면</option><option value="phone">스마트폰 단독</option><option value="mirror">TV 미러링</option><option value="remote">스마트폰 리모컨</option><option value="tv">TV 표시</option></select></label>
+        <label>화면 <select id="console-mode"><option value="phone">스마트폰 단독</option><option value="remote">스마트폰 리모컨</option><option value="tv">모니터/TV모드</option></select></label>
         <div id="console-connection"><p>같은 교사 계정으로 로그인한 기기를 연결합니다.</p>
           ${button('TV 연결 코드 만들기', 'host')}<label>연결 코드 <input id="console-code" maxlength="4" autocomplete="off" autocapitalize="characters" placeholder="4자리 코드"></label>
           ${button('리모컨 연결', 'join')}${button('연결 해제', 'disconnect')}${button('미사용 TV 연결 정리', 'cleanupRooms')}</div>
@@ -29,8 +29,6 @@ export function mountConsole(api) {
         <div class="console-backups">${button('학급 백업 내려받기', 'backup')}${button('직전 안전 백업', 'safety')}${button('미저장 임시본 내려받기', 'draft')}${button('서버 기록 다시 불러오기', 'reloadCloud')}
         <label class="console-file">백업 복원<input id="console-import" type="file" accept="application/json,.json"></label></div>
         </section>
-      <section id="mirror-board" hidden aria-label="미러링 경기 화면"></section>
-      <button id="mirror-toggle" type="button" hidden aria-controls="teacher-console" aria-expanded="false">조작</button>
       <main id="teacher-console" hidden>
         <header><p class="console-eyebrow">DONGSAN · TEACHER</p><h1>가가볼 콜로세움</h1>
           <div class="console-topline"><label>학급 <select id="console-class"><option value="">학급 선택</option></select></label><span id="console-save" role="status"></span></div>
@@ -42,14 +40,22 @@ export function mountConsole(api) {
       </main>`;
     const $ = id => document.getElementById(id);
     function settings(show = true) { $('console-settings').hidden = !show; $('console-toggle').setAttribute('aria-expanded', String(show)); }
+    const viewport = document.querySelector('meta[name="viewport"]');
+    const standardViewport = viewport?.content;
+    const landscapePhone = window.matchMedia?.('(pointer: coarse) and (orientation: landscape)');
+    function updateViewport() {
+        if (!viewport) return;
+        const desktopLayout = mode === 'tv' && landscapePhone?.matches && Math.min(screen.width, screen.height) < 700;
+        viewport.content = desktopLayout ? 'width=1920, viewport-fit=cover' : standardViewport;
+        document.documentElement.classList.toggle('landscape-monitor', Boolean(desktopLayout));
+    }
+    landscapePhone?.addEventListener('change', updateViewport);
     function setMode(next) {
-        mode = next; localStorage.setItem('gaga-screen-mode', mode);
-        mirrorControls = false;
-        document.documentElement.dataset.mirror = String(mode === 'mirror');
-        if (mode === 'mirror') settings(false);
-        document.documentElement.dataset.console = ['phone', 'remote','mirror'].includes(mode) ? 'compact' : mode;
+        mode = ['classic', 'mirror'].includes(next) ? 'tv' : next; localStorage.setItem('gaga-screen-mode', mode);
+        document.documentElement.dataset.console = ['phone', 'remote'].includes(mode) ? 'compact' : mode;
+        updateViewport();
         window.gagaPhoneBgmOff = mode === 'phone' && localStorage.getItem('gaga-phone-bgm') !== 'on';
-        window.gagaCompact = ['phone', 'remote','mirror'].includes(mode);
+        window.gagaCompact = ['phone', 'remote'].includes(mode);
         api.setOutput(mode === 'remote'); $('console-mode').value = mode; render();
     }
     const rememberConnection = () => sessionStorage.setItem('gaga-connection', JSON.stringify({ uid: api.get().userId, roomCode, role }));
@@ -64,65 +70,14 @@ export function mountConsole(api) {
         if (error) { message = error; render(); return false; }
         return true;
     };
-    const mirrorBoard = $('mirror-board');
-    let scrollDirection = 1;
-    let resumeScrollAt = 0;
-    function pauseMirrorScroll() {
-        resumeScrollAt = performance.now() + 2000;
-    }
-    mirrorBoard.addEventListener('touchmove', pauseMirrorScroll, { passive:true });
-    mirrorBoard.addEventListener('wheel', pauseMirrorScroll, { passive:true });
-    function scrollMirrorRoster() {
-        if (document.hidden || root.hidden || mirrorBoard.hidden || !mirrorBoard.classList.contains('mirror-roster')) return;
-        const limit = mirrorBoard.scrollHeight - mirrorBoard.clientHeight;
-        if (limit <= 1 || performance.now() < resumeScrollAt) return;
-        const next = mirrorBoard.scrollTop + scrollDirection * Math.max(2, mirrorBoard.clientHeight / 85);
-        mirrorBoard.scrollTop = Math.min(limit, Math.max(0, next));
-        if (next >= limit || next <= 0) {
-            scrollDirection = next >= limit ? -1 : 1;
-            pauseMirrorScroll();
-        }
-    }
     function render() {
         const state = api.get();
-        const mirror = mode === 'mirror';
-        const controlsOpen = mirror && (mirrorControls || !state.currentClass || !!state.match.timer?.challenge);
-        $('mirror-board').hidden = !mirror || controlsOpen;
-        $('mirror-toggle').hidden = !mirror || !state.currentClass || !!state.match.timer?.challenge;
-        $('mirror-toggle').textContent = controlsOpen ? '조작 닫기' : '조작';
-        $('mirror-toggle').setAttribute('aria-expanded', String(controlsOpen));
-        root.querySelector('.console-tools').hidden = mirror && !controlsOpen;
-        if (mirror && !controlsOpen) {
-            const match = state.match;
-            const teams = match.view === 'team' ? match.teams : [];
-            const visibleTeams = match.teamIndex >= 0 ? teams.slice(match.teamIndex*2,match.teamIndex*2+2) : teams;
-            const players = match.drawOpen ? match.players.map(no=>state.students.find(s=>s.no===no)).filter(Boolean) : state.students.filter(s=>s.attendance);
-            const roster = !match.timer && !teams.length && !match.drawOpen;
-            $('mirror-board').classList.toggle('mirror-roster', roster);
-            mirrorBoard.dataset.result = match.timer || roster ? '' : teams.length ? 'teams' : 'draw';
-            const card = student => `<article class="mirror-card" data-gender="${h(student.gender)}">
-                ${roster ? '<small>참석</small>' : ''}<img src="${h(api.displayAvatar(student))}" alt="" decoding="async">
-                <strong>${h(student.name)}</strong><b>${h(student.score ?? 0)}</b>
-            </article>`;
-            const title = match.champions ? '왕중왕전' : teams.length ? '팀전' : match.drawOpen ? '개인전 참가 선수' : '참가 학생';
-            const board = (roster ? '<div class="mirror-brand">🏟️ 동산초 가가볼 콜로세움</div>' : '') + '<header><h2>'+h(state.currentClass)+' · '+title+'</h2></header>' + (match.timer
-                ? '<strong id="mirror-clock"></strong>'
-                : teams.length ? '<div class="mirror-teams">'+visibleTeams.map(team=>'<section><h3>'+team.id+'팀 · '+team.score+'점</h3><div class="mirror-grid">'+team.members.map(member=>card(state.students.find(s=>s.no===member.no)||member)).join('')+'</div></section>').join('')+'</div>'
-                : '<div class="mirror-grid">'+players.map(card).join('')+'</div>');
-            if (board !== $('mirror-board').dataset.markup) {
-                $('mirror-board').innerHTML = board;
-                $('mirror-board').dataset.markup = board;
-                mirrorBoard.scrollTop = 0;
-                scrollDirection = 1;
-                pauseMirrorScroll();
-            }
-        }
         focusedMatch = state.match.teamIndex ?? -1;
         $('phone-bgm').hidden = mode !== 'phone';
         $('phone-bgm').textContent = window.gagaPhoneBgmOff ? '배경음악 켜기' : '배경음악 끄기';
         root.hidden = !state.userId;
         root.querySelectorAll('[data-action="unlock"]').forEach(button => { button.hidden = mode === 'remote'; });
-        $('teacher-console').hidden = !window.gagaCompact || !state.userId || (mirror && !controlsOpen);
+        $('teacher-console').hidden = !window.gagaCompact || !state.userId;
         $('console-save').textContent = window.gagaSyncStatus || '불러오는 중';
         $('console-notice').textContent = message || state.syncError || (mode === 'remote' && !roomCode ? '진행 도구에서 TV 연결 코드를 입력해주세요.' : '');
         $('console-settings-status').textContent = message || state.syncError || '';
@@ -145,7 +100,7 @@ export function mountConsole(api) {
         const remaining = phone ? `<span>출전 대기 · 남 ${waiting.filter(s => s.gender === '남').length}명 / 여 ${waiting.filter(s => s.gender === '여').length}명</span>` : '';
         const rosterRow = s => `<article class="console-student ${phone && s.gagaDrawn ? 'draw-complete' : ''}"><strong>${h(s.name)}</strong><small>${s.isReferee ? '심판 · ' : ''}${s.gagaDrawn ? '출전 완료' : '대기'}</small>${score(s)}${button(s.attendance ? '참석' : '불참', 'toggleAttendance', [s.no], `class="attendance ${phone ? 'phone-attendance' : ''} ${s.attendance ? '' : 'absent'}"`)}</article>`;
         let html = '';
-        if (!state.currentClass) html = '<div class="console-empty">위에서 학급을 선택해주세요.<br>명단 관리는 기존 화면의 학급 설정에서 할 수 있습니다.</div>';
+        if (!state.currentClass) html = '<div class="console-empty">위에서 학급을 선택해주세요.<br>명단 관리는 모니터/TV모드의 학급 설정에서 할 수 있습니다.</div>';
         else if (state.match.timer?.challenge) html = `<section class="challenge-panel console-challenge">
             <p class="challenge-clock">타이머 정지 · <strong id="console-timer-number">—</strong></p>
             ${challengePanel(state.match.timer.challenge, students, state.match.challengeLesson)}
@@ -195,14 +150,12 @@ export function mountConsole(api) {
     }
     function tick() {
         const number = $('console-timer-number');
-        const mirrorClock = mode === 'mirror' && !$('mirror-board').hidden && $('mirror-clock');
-        if (!number && !mirrorClock) return;
+        if (!number) return;
         const { match, busy } = api.get();
         const timer = match.timer;
         const state = timer ? getCountdownState(timerPosition(timer),timer.duration) : null;
         const display = state ? state.phase==='intro'?'준비':state.number : '—';
         if (number) number.textContent = display;
-        if (mirrorClock) mirrorClock.textContent = display;
         if ($('console-timer-state')) $('console-timer-state').textContent = !timer?'시간 선택':state.phase==='done'?'경기 종료':timer.running?'경기 중':'일시정지';
         const challenge = $('console-page').querySelector('[data-action="challenge"]');
         if (challenge) challenge.disabled = state?.phase === 'done' || !!controlError() || busy;
@@ -424,16 +377,15 @@ export function mountConsole(api) {
         if(name==='matchPair')return window.openMatchPairSettings();
         if(name==='undo')api.undo();
         else if(name==='picker')window.openPlayerPicker(args[0]);
-        else if(name==='draw'){if(api.act('draw',args[0],$('console-count').value)!==false){page='game';mirrorControls=false;}}
-        else if(name==='teams'){focusTV(-1);if(api.act('teams',$('console-team-count').value)!==false)mirrorControls=false;}
+        else if(name==='draw'){if(api.act('draw',args[0],$('console-count').value)!==false){page='game';}}
+        else if(name==='teams'){focusTV(-1);api.act('teams',$('console-team-count').value);}
         else if(name==='referee'||name==='champions'){api.act(name,[...selected]);if(name==='champions')page='game';}
         else if(name==='mission') {const team=api.get().match.view==='team';api.act('openRouletteModal',team?'team':'individual',team&&focusedMatch>=0?`team-roulette-${focusedMatch*2}`:null);}
         else if(name==='next'&&api.get().match.view!=='team'){api.act('closeGagaTimer');api.act('closeGagaDrawModal');api.act('switchGagaTab','score');page='players';}
         else if(name==='focus'||name==='next') {const count=Math.ceil(api.get().match.teams.length/2);if(!count)throw new Error('팀을 먼저 편성해주세요.');if(api.act('startTeamMatch',name==='focus'?args[0]:(focusedMatch+1)%count)!==false)page='game';}
         else if(name==='showDraw'){const state=api.get().match;api.restoreMatch({...state,drawOpen:true});}
         else {
-            const result = api.act(name,...args);
-            if (result !== false && ['changeGagaScore','addGagaTeamScore','openGagaTimer'].includes(name)) mirrorControls=false;
+            api.act(name,...args);
         }
         queuePublish();render();
     }
@@ -464,12 +416,6 @@ export function mountConsole(api) {
             $('console-toggle').focus();
         }
     });
-    $('mirror-toggle').onclick=()=>{
-        mirrorControls=!mirrorControls;
-        settings(false);
-        render();
-        window.scrollTo(0,0);
-    };
     $('console-toggle').onclick=()=>settings($('console-settings').hidden);
     window.addEventListener('gaga-state',()=>{applyReceivedState();render();focusTV(focusedMatch);if(role==='controller'&&!room?.state?.className)queuePublish();});window.addEventListener('gaga-sync',()=>{$('console-save').textContent=window.gagaSyncStatus;});
     window.addEventListener('gaga-match',()=>{if(document.activeElement?.id!=='console-volume')render();queuePublish();});
@@ -478,7 +424,6 @@ export function mountConsole(api) {
     window.addEventListener('online',()=>{message='';if(!roomCode || restoringConnection)resumeConnection();else heartbeat();if(queuedState)publish();render();});
     document.addEventListener('visibilitychange',()=>{if(!document.hidden){if(!roomCode || restoringConnection)resumeConnection();else heartbeat();}});
     setInterval(tick,250);
-    setInterval(scrollMirrorRoster, 80);
     function heartbeat(){if(!navigator.onLine)return;if(restoringConnection){resumeConnection();return;}if(!roomCode||!role)return;editRoom(current=>{
         if(!current||current.expiresAt<Date.now())throw new Error('연결이 만료되었습니다.');
         if(role==='controller'&&current.controller!==client)throw new Error('제어권이 변경되었습니다.');

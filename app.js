@@ -2932,7 +2932,6 @@ window.selectClass = function(name) {
     persistMatch();
 };
 mountConsole({
-    displayAvatar: student => student.customAvatar || fallbackSVG,
     auth, db, schoolRef,
     get: () => ({ userId, currentClass, classes: Object.keys(classData).filter(name => !hiddenClasses.includes(name)).sort(),
         students: structuredClone(classData[currentClass] || []), selected: [...window.selectedParticipants], match: captureMatch(),
