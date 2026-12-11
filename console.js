@@ -78,7 +78,10 @@ export function mountConsole(api) {
             const teams = match.view === 'team' ? match.teams : [];
             const visibleTeams = match.teamIndex >= 0 ? teams.slice(match.teamIndex*2,match.teamIndex*2+2) : teams;
             const players = match.drawOpen ? match.players.map(no=>state.students.find(s=>s.no===no)).filter(Boolean) : state.students.filter(s=>s.attendance);
-            const card = s => '<article><strong>'+h(s.name)+'</strong><b>'+h(s.score || 0)+'</b></article>';
+            const card = student => `<article class="mirror-card" data-gender="${h(student.gender)}">
+                <img src="${h(api.displayAvatar(student))}" alt="" decoding="async">
+                <strong>${h(student.name)}</strong><b>${h(student.score ?? 0)}</b>
+            </article>`;
             const title = match.champions ? '왕중왕전' : teams.length ? '팀전' : match.drawOpen ? '개인전 참가 선수' : '참가 학생';
             const board = '<header><h2>'+h(state.currentClass)+' · '+title+'</h2></header>' + (match.timer
                 ? '<strong id="mirror-clock"></strong>'
@@ -398,7 +401,7 @@ export function mountConsole(api) {
         if(name==='undo')api.undo();
         else if(name==='picker')window.openPlayerPicker(args[0]);
         else if(name==='draw'){if(api.act('draw',args[0],$('console-count').value)!==false){page='game';mirrorControls=false;}}
-        else if(name==='teams'){focusTV(-1);api.act('teams',$('console-team-count').value);}
+        else if(name==='teams'){focusTV(-1);if(api.act('teams',$('console-team-count').value)!==false)mirrorControls=false;}
         else if(name==='referee'||name==='champions'){api.act(name,[...selected]);if(name==='champions')page='game';}
         else if(name==='mission') {const team=api.get().match.view==='team';api.act('openRouletteModal',team?'team':'individual',team&&focusedMatch>=0?`team-roulette-${focusedMatch*2}`:null);}
         else if(name==='next'&&api.get().match.view!=='team'){api.act('closeGagaTimer');api.act('closeGagaDrawModal');api.act('switchGagaTab','score');page='players';}
