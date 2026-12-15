@@ -2011,7 +2011,7 @@ window.runGagaChallenge = function(action, studentNo) {
             timerModel.challenge = { requester: null, participantNos: getChallengeParticipantNumbers(),
                 referees: [], votes: {}, teacherVote: null, wasRunning: timerModel.running };
             setGagaTimerRunning(false);
-            document.getElementById('timer-phase-label').textContent = '판정 검토 중';
+            document.getElementById('timer-phase-label').textContent = 'GAR 판정 중';
             cue = 'hold';
             focus = '[data-challenge-action="register"]:enabled, [data-challenge-action="cancel"]';
             break;
@@ -2024,7 +2024,7 @@ window.runGagaChallenge = function(action, studentNo) {
             }
             challengeLesson.used.push(studentNo);
             review.requester = { no: studentNo, name: student.name };
-            review.referees = roster.filter(item => item.attendance && item.isReferee)
+            review.referees = getMatchReferees(roster, review.participantNos.map(no => ({ no })))
                 .map(item => ({ no: Number(item.no), name: item.name }));
             focus = '[data-challenge-action="vote"], [data-challenge-action="teacher"]';
             break;
@@ -2042,7 +2042,7 @@ window.runGagaChallenge = function(action, studentNo) {
             focus = '[data-challenge-action="teacher"]';
             break;
         case 'reset':
-            if (!review || review.requester || !confirm('이 학급의 새 수업을 시작하고 판정 챌린지 사용 기록을 초기화할까요?')) return;
+            if (!review || review.requester || !confirm('이 학급의 새 수업을 시작하고 GAR 사용 기록을 초기화할까요?')) return;
             challengeLesson = { startedAt: Math.max(Date.now(), challengeLesson.startedAt + 1), used: [] };
             focus = '[data-challenge-action="register"]:enabled, [data-challenge-action="cancel"]';
             break;
@@ -2117,7 +2117,7 @@ function renderTimerScreen() {
 
     screen.dataset.phase = state.phase;
     document.getElementById('timer-challenge-button').disabled = state.phase === 'done';
-    phase.textContent = timerModel.challenge ? '판정 검토 중' : state.phase === 'intro' ? '시작 준비' : state.phase === 'done' ? '경기 종료!' : state.phase === 'final' ? '마지막 10초!' : '경기 중';
+    phase.textContent = timerModel.challenge ? 'GAR 판정 중' : state.phase === 'intro' ? '시작 준비' : state.phase === 'done' ? '경기 종료!' : state.phase === 'final' ? '마지막 10초!' : '경기 중';
     word.textContent = state.phase === 'intro' ? (state.startStage === 4 ? 'GO!' : 'START LIGHTS')
         : showGo ? '가가볼 시작!' : state.phase === 'final' ? finalTimerWords[state.number]
         : state.phase === 'done' ? 'TIME UP!' : 'GAGA BALL';
@@ -2859,6 +2859,9 @@ function restoreMatch(state, pause = false) {
             if (timerModel.challenge) {
                 timerModel.running = false;
                 timerModel.challenge.participantNos ??= getChallengeParticipantNumbers();
+                const review = timerModel.challenge;
+                const playing = new Set(review.participantNos.map(Number));
+                review.referees = review.referees.filter(referee => !playing.has(Number(referee.no)));
             }
             renderTimerChallenge();
             if (startFromBeginning) {
