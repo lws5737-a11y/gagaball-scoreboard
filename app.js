@@ -24,7 +24,7 @@ const audioFiles = {
     spinner: new Audio('sound/spinner01.mp3'),
     fanfare: new Audio('sound/fanfare.mp3'),
     goodresult: new Audio('sound/goodresult.mp3'),
-    challengeHold: new Audio('sound/challenge-hold.mp3'),
+    challengeHold: new Audio('sound/challenge-hold.mp3?v=2'),
     challengeOut: new Audio('sound/challenge-out.mp3'),
     challengeNoOut: new Audio('sound/challenge-no-out.mp3'),
     challengeFinalOut: new Audio('sound/challenge-final-out.mp3'),
