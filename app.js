@@ -6,7 +6,7 @@ import { hasOpposingMatchPair } from './match-pairs.js';
 import { mountConsole } from './console.js';
 import { mountGameScreens } from './game-screens.js';
 import { bindChallengeControls, challengePanel, challengeParticipants, challengeTally, mergeChallengeLesson, nextChallengeVote } from './challenge.js';
-import { readToggle, saveToggle, assignUniqueClassAvatars, pickAvatarStudents, confirmStudentAvatar, avatarPaths, buildRankingPages, escapeHTML, getCountdownState, rotateMatchReferee, getMatchReferees, getIndividualRefereeLimit, getRankingGridLayout, buildBalancedTeams, getTeamRefereePlan, isWantedMission, isValidMatchPair, pickIndividualPlayers, mergeStudent, normalizeClassName, sortParticipants, toggleTeamKingSelection, validateMissions } from './app-utils.js';
+import { scoreChangeLabel, readToggle, saveToggle, assignUniqueClassAvatars, pickAvatarStudents, confirmStudentAvatar, avatarPaths, buildRankingPages, escapeHTML, getCountdownState, rotateMatchReferee, getMatchReferees, getIndividualRefereeLimit, getRankingGridLayout, buildBalancedTeams, getTeamRefereePlan, isWantedMission, isValidMatchPair, pickIndividualPlayers, mergeStudent, normalizeClassName, sortParticipants, toggleTeamKingSelection, validateMissions } from './app-utils.js';
 
 // ==========================================
 // 1. 오디오 통합 관리 (MP3 + Web Audio API)
@@ -451,7 +451,7 @@ function refreshSchoolViews() {
         window.renderGagaball(); window.renderGagaRanking(); window.renderGagaTeamView(); window.renderStampBoard();
         document.querySelectorAll('[id^="modal-score-"]').forEach(node => {
             const s = classData[currentClass].find(s => s.no === Number(node.id.replace('modal-score-', '')));
-            if (s) node.textContent = String(s.score ?? 0);
+            if (s) updateDrawPoints(s);
         });
     }
     window.renderClassSelect();
@@ -759,6 +759,7 @@ window.selectClass = function(className) {
     window.closeRouletteModal(true);
     document.getElementById('gagaDrawResultGrid').replaceChildren();
     if (avatarRound) { window.closeAvatarSelectModal(); window.closeAvatarRound(); }
+    individualChanges = {};
     currentClass = className;
     showClassInputDate();
     refereeRotation = { lastNo: null, individual: null, teams: {} };
@@ -956,7 +957,7 @@ window.renderGagaball = function() {
 
                 <div class="name relative z-20">${escapeHTML(s.name)} <span class="text-xs sm:text-lg">(${escapeHTML(s.gender)})</span></div>
                 ${s.isReferee ? '<span class="referee-badge">⚖️ 심판</span>' : ''}
-                <div class="score-val relative z-20">${s.score || 0}</div>
+                <div class="score-val relative z-20">${s.score || 0}${scoreChangeLabel(individualChanges[s.no])}</div>
                 <div class="score-ctrl relative z-20">
                     <button class="minus" onclick="window.changeGagaScore(${s.no}, -1)" aria-label="${escapeHTML(s.name)} 점수 1점 빼기">−</button>
                     <button class="plus" onclick="window.changeGagaScore(${s.no}, 1)" aria-label="${escapeHTML(s.name)} 점수 1점 더하기">+</button>
@@ -1017,24 +1018,36 @@ window.assignSelectedReferees = function() {
     window.renderGagaball();
 };
 
+let individualChanges = {};
+function updateDrawPoints(student) {
+    const score = document.getElementById(`modal-score-${student.no}`);
+    if (!score) return;
+    score.textContent = String(student.score || 0);
+    score.parentElement.querySelector('.point-change')?.remove();
+    score.insertAdjacentHTML('afterend', scoreChangeLabel(individualChanges[student.no]));
+}
+
 window.changeGagaScore = function(no, val) {
     const student = classData[currentClass].find(s => s.no == no); if(!student) return;
     if (val > 0) window.playCoinSound(); else window.playBumpSound();
-    student.score = Math.max(0, (student.score || 0) + val);
+    const previous = Number(student.score) || 0;
+    student.score = Math.max(0, previous + val);
+    individualChanges[no] = (individualChanges[no] || 0) + (student.score - previous);
     
     saveData(); 
     window.renderGagaball(); window.renderGagaRanking(); 
-    const modalSpan = document.getElementById(`modal-score-${no}`); if(modalSpan) modalSpan.innerText = student.score;
+    updateDrawPoints(student);
 }
 
 window.resetAllScoresDB = function() {
     if(!currentClass) return;
     if(confirm("모든 학생의 개인 점수와 팀 점수를 0점으로 초기화하시겠습니까?")) {
+        individualChanges = {};
         classData[currentClass].forEach(s => s.score = 0);
         if(currentGagaTeams && currentGagaTeams.length > 0) {
             currentGagaTeams.forEach(t => {
                 t.score = 0;
-                t.members.forEach(m => m.score = 0);
+                t.members.forEach(m => { m.score = 0; m.pointChange = 0; });
             });
         }
         
@@ -1225,7 +1238,7 @@ const generateGridCards = (students) => {
                 
                 <div class="text-xl sm:text-2xl lg:text-3xl font-black text-slate-600 flex items-center justify-center gap-3 w-full shrink-0 pb-1">
                     <button class="premium-score-btn minus" onclick="event.stopPropagation(); window.changeGagaScore(${s.no}, -1)" aria-label="${escapeHTML(s.name)} 점수 1점 빼기">−</button>
-                    <span id="modal-score-${s.no}" class="w-12 lg:w-16 text-center tracking-tighter drop-shadow-sm">${s.score || 0}</span>
+                    <span class="text-center"><span id="modal-score-${s.no}" class="w-12 lg:w-16 text-center tracking-tighter drop-shadow-sm">${s.score || 0}</span>${scoreChangeLabel(individualChanges[s.no])}</span>
                     <button class="premium-score-btn plus" onclick="event.stopPropagation(); window.changeGagaScore(${s.no}, 1)" aria-label="${escapeHTML(s.name)} 점수 1점 더하기">+</button>
                 </div>
             </div>
@@ -1315,6 +1328,7 @@ window.startChampionsTournament = function() {
     if(window.selectedParticipants.length > 10) return alert('왕중왕전은 최대 10명까지 진행할 수 있습니다.');
     let selectedStudents = window.selectedParticipants.map(no => classData[currentClass].find(s => Number(s.no) === no && s.attendance)).filter(Boolean);
     if (selectedStudents.length < 2) return alert('참가 중인 학생을 2명 이상 선택해주세요.');
+    individualChanges = {};
     refereeRotation.individual = assignMatchReferee(selectedStudents);
     currentDrawIsChampions = true;
     window.stopMP3('title');
@@ -1643,6 +1657,7 @@ window.executeGagaDraw = function(targetGender, drawCount, available, refereeLim
         alert('현재 조건으로 뽑을 수 있는 대기 학생이 없습니다.');
         return false;
     }
+    individualChanges = {};
     window.closeGagaTimer(false);
     currentDrawIsChampions = false;
 
@@ -1677,6 +1692,7 @@ window.executeGagaDraw = function(targetGender, drawCount, available, refereeLim
 window.resetGagaDraw = function() {
     if(!currentClass) return;
     if (confirm("추첨 기록을 초기화하시겠습니까?")) {
+        individualChanges = {};
         classData[currentClass].forEach(s => s.gagaDrawn = false); 
         saveData(); window.renderGagaball();
     }
@@ -1861,7 +1877,7 @@ window.renderGagaTeamView = function() {
                     <img src="${escapeHTML(window.generateCuteAvatar(m))}" alt="${escapeHTML(m.name)} 아바타" class="w-full h-full rounded-full bg-gray-50 object-cover border-2 sm:border-[4px] border-slate-100 shadow-sm" onclick="event.stopPropagation(); window.openAvatarSelectModal(${m.no})" onerror="this.onerror=null; this.src='${fallbackSVG}';" title="아바타 변경">
                 </div>
                 <b class="team-player-name font-black text-slate-800 w-full min-w-0 text-center leading-tight mb-1 sm:mb-2 tracking-tight">${escapeHTML(m.name)}</b>
-                <span class="text-sm sm:text-xl lg:text-2xl text-red-500 font-black relative whitespace-nowrap mt-auto">${m.score || 0}${animHTML}</span>
+                <span class="text-sm sm:text-xl lg:text-2xl text-red-500 font-black relative whitespace-nowrap mt-auto">${m.score || 0}${animHTML}${scoreChangeLabel(m.pointChange ?? team.score)}</span>
                 ${playing ? `<button class="king-select-button" aria-pressed="${!!isKing}" onclick="window.toggleTeamKing(${team.id}, ${m.no})">${isKing ? '👑 왕 해제' : '왕 선택'}</button>` : ''}
             </div>`;
         }).join('');
@@ -1915,7 +1931,12 @@ window.addGagaTeamScore = function(teamId, val) {
     team.score += val;
     team.members.forEach(m => {
         const student = classData[currentClass].find(s => s.no === m.no);
-        if(student) { student.score = Math.max(0, (student.score || 0) + val); m.score = student.score; }
+        if (student) {
+            const previous = Number(student.score) || 0;
+            student.score = Math.max(0, previous + val);
+            m.pointChange = (m.pointChange ?? (team.score - val)) + (student.score - previous);
+            m.score = student.score;
+        }
     });
     
     window.lastTeamScoreChange = { teamId: teamId, val: val, time: Date.now() };
@@ -2762,7 +2783,7 @@ const matchKey = () => `gaga-match-v1:${userId}:${currentClass}`;
 function captureMatch() {
     const cards = [...document.querySelectorAll('#gagaDrawResultGrid .draw-result-card')];
     const numbers = cards.map(card => Number(card.querySelector('[id^="modal-score-"]')?.id.replace('modal-score-', '')));
-    return structuredClone({ refereeRotation, className: currentClass, teams: currentGagaTeams, standby: currentGagaStandbyReferees,
+    return structuredClone({ individualChanges, refereeRotation, className: currentClass, teams: currentGagaTeams, standby: currentGagaStandbyReferees,
         refereeWarning: currentGagaRefereeWarning, individualMission: individualMissionResult, teamMissions: teamMissionResults,
         champions: currentDrawIsChampions, players: numbers, teamIndex: currentTeamMatchIndex,
         wanted: numbers.filter((_, index) => cards[index].classList.contains('wanted-active')),
@@ -2786,6 +2807,7 @@ function restoreMatch(state, pause = false) {
         if (currentClass !== state.className) window.selectClass(state.className);
         challengeLesson = mergeChallengeLesson(challengeLesson, state.challengeLesson);
         refereeRotation = structuredClone(state.refereeRotation || { lastNo: null, individual: null, teams: {} });
+        individualChanges = structuredClone(state.individualChanges || {});
         currentGagaTeams = structuredClone(state.teams || []);
         currentTeamMatchIndex = Number.isInteger(state.teamIndex) && state.teamIndex >= 0 && state.teamIndex < Math.ceil(currentGagaTeams.length / 2) ? state.teamIndex : -1;
         if (!state.refereeRotation) {

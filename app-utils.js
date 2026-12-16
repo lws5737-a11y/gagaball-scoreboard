@@ -369,3 +369,8 @@ export function buildBalancedTeams(participants, numTeams, pairs = []) {
     return teams.map(team => ({ ...team, score: 0, targetSize: team.members.length,
         members: team.members.map(student => ({ ...student, isKing: false })) }));
 }
+
+export function scoreChangeLabel(value) {
+    if (!Number.isFinite(value) || value === 0) return '';
+    return `<small class="point-change ${value > 0 ? 'gain' : 'loss'}">${value > 0 ? '+' : ''}${value}</small>`;
+}

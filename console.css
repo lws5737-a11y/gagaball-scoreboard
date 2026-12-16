@@ -71,3 +71,21 @@ html[data-tv-text=large] .rank-page-card { min-height:108px; }
 @media(max-width:380px) { #teacher-console { padding-left:10px;padding-right:10px; }.console-score button {width:44px}.console-student strong{font-size:18px}.console-score{gap:3px} }
 .console-student.draw-complete { background:#fff3cc; box-shadow:inset 5px 0 #b45309; } .console-student.draw-complete small { color:#78350f; font-weight:900; }
 .landscape-monitor #gagaball-section .scoreboard-grid { grid-template-columns:repeat(8,minmax(0,1fr)); }
+
+.point-change {
+    display: block;
+    width: fit-content;
+    margin: 2px auto;
+    padding: 1px 7px;
+    border-radius: 8px;
+    font: 800 clamp(14px, 1.3vw, 22px)/1.15 system-ui, sans-serif;
+    letter-spacing: normal;
+    text-shadow: none;
+}
+.point-change.gain { background: #dcfce7; color: #166534; }
+.point-change.loss { background: #ffe4e6; color: #9f1239; }
+.console-team-members span:has(.point-change) { display: inline-block; vertical-align: top; }
+.console-tools button { white-space: nowrap; }
+@media (max-width: 600px) {
+    .console-tools button { padding-inline: 8px; font-size: 13px; }
+}
