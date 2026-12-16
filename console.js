@@ -123,7 +123,7 @@ export function mountConsole(api) {
         </section>`;
         else if (page === 'players') html = `<div class="console-section-heading"><h2>참가 선수</h2><span>${students.filter(s => s.attendance).length}명 참석</span></div>
           <div class="console-draw"><label>추첨 인원 <select id="console-count">${Array.from({length:10},(_,i)=>`<option ${i===7?'selected':''}>${i+1}</option>`).join('')}</select></label>${remaining}<div>${button('전체 추첨','draw',['all'])}${button('남학생','draw',['남'])}${button('여학생','draw',['여'])}</div></div>
-          <div class="console-selection">${button('심판 임명','picker',['referee'])}${button('왕중왕전','picker',['champions'])}${button('커플 대진 조정','matchPair',[],'aria-haspopup="dialog" aria-controls="match-pair-dialog"')}</div>
+          <div class="console-selection">${button('심판 임명','picker',['referee'])}${button('왕중왕전','picker',['champions'])}${button('커플 등록','matchPair',[],'aria-haspopup="dialog" aria-controls="match-pair-dialog"')}</div>
           ${roster.map(rosterRow).join('')}${button('추첨 기록 초기화','resetGagaDraw')}`;
         else if (page === 'teams') html = `<h2>팀 편성</h2><div class="console-draw"><label>팀 수 <select id="console-team-count">${[2,4,6,8].map(n=>`<option>${n}</option>`).join('')}</select></label>${button('밸런스 편성','teams')}${button('팀전 시작','focus',[0],state.match.teams.length < 2 ? 'disabled' : '')}${button('팀 초기화','resetGagaTeams')}</div>
           ${state.match.teams.map(team => `<article class="console-team"><h3>${team.id}팀 <span>${team.score}점</span></h3><div class="console-team-members">${team.members.map(s=>`<span>${h(s.name)} · ${s.score || 0}${scoreChangeLabel(s.pointChange ?? team.score)}</span>`).join(' · ')}</div>

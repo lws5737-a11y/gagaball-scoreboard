@@ -1793,7 +1793,7 @@ window.executeGagaTeams = function(numTeams, available) {
     }
     const teams = buildBalancedTeams(refereePlan.participants, numTeams, Object.values(getCurrentMatchPairs()));
     if (!teams) {
-        alert('커플 대진 조정 조건을 만족하는 팀을 편성할 수 없습니다. 참가 학생을 늘리거나 팀 수를 바꿔주세요.');
+        alert('등록한 커플이 서로 상대하지 않는 팀을 편성할 수 없습니다. 참가 학생을 늘리거나 팀 수를 바꿔주세요.');
         return false;
     }
     window.closeGagaTimer(false);
