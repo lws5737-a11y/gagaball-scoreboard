@@ -13,7 +13,7 @@ test('an even panel waits for the teacher, and an odd panel counts student votes
     assert.equal(challengeTally(review).decision, 'out');
 });
 
-test('the teacher votes alone with no student referees and taps alternate between the two decisions', () => {
+test('the teacher votes alone with no student referees and taps cycle through all three choices', () => {
     const review = { requester: { name: '선수' }, referees: [], votes: {}, teacherVote: null };
     const panel = challengePanel(review, [], { used: [] });
     assert.match(panel, /data-challenge-action="teacher"/);
@@ -61,4 +61,15 @@ test('lesson usage is combined across paired screens and stale state cannot undo
     assert.deepEqual(mergeChallengeLesson(tv, phone), { startedAt: 10, used: [1, 2, 3] });
     assert.deepEqual(mergeChallengeLesson(tv, next), next);
     assert.deepEqual(mergeChallengeLesson(next, phone), next);
+});
+
+test('abstention counts as submitted and ties keep the original ruling', () => {
+    const review = { referees: [{ no: 1 }, { no: 2 }], votes: { 1: 'out', 2: 'noOut' }, teacherVote: nextChallengeVote('noOut') };
+    assert.equal(review.teacherVote, 'abstain');
+    assert.equal(challengeTally(review).decision, 'uphold');
+    review.votes[2] = 'abstain';
+    assert.equal(challengeTally(review).decision, 'out');
+    review.votes[1] = 'abstain';
+    assert.equal(challengeTally(review).decision, 'uphold');
+    assert.equal(nextChallengeVote('abstain'), 'out');
 });
