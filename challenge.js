@@ -45,7 +45,7 @@ function avatarButton(person, action, label, { disabled = false, vote = '' } = {
 
 export function challengePanel(review, students, lesson) {
     if (!review) return '';
-    const heading = '<h2>GAR</h2>';
+    const heading = '<h2>VAR</h2><p lang="en">Vote-Assisted Review</p>';
     if (review.requester === null) {
         const players = challengeParticipants(students, review.participantNos || []);
         const used = new Set(lesson.used);
@@ -53,7 +53,7 @@ export function challengePanel(review, students, lesson) {
             const usedAlready = used.has(Number(student.no));
             return avatarButton(student, 'register', usedAlready ? '사용 완료' : '요청 가능', { disabled: usedAlready });
         }).join('');
-        return heading + `<p>GAR을 요청한 참가 학생의 아바타를 선택하세요. 전체 점수 초기화 전까지 학생마다 한 번만 요청할 수 있습니다.</p>
+        return heading + `<p>VAR을 요청한 참가 학생의 아바타를 선택하세요. 전체 점수 초기화 전까지 학생마다 한 번만 요청할 수 있습니다.</p>
             ${players.length ? '<div class="challenge-avatar-grid">' + choices + '</div>'
                 : '<p>현재 경기의 참가 명단이 없습니다. 선수 추첨 또는 팀전 시작 후 이용할 수 있습니다.</p>'}
             <div class="challenge-actions">${actionButton('요청 취소', 'cancel')}</div>`;
