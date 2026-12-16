@@ -357,6 +357,10 @@ export function buildBalancedTeams(participants, numTeams, pairs = []) {
         }
     }
 
+    // Pair equally sized teams before checking referee availability.
+    teams.sort((a, b) => b.members.length - a.members.length);
+    teams.forEach((team, index) => { team.id = index + 1; });
+
     // If every appointed referee plays in one matchup, exchange two players.
     // Prefer the same ranking band, then preserve the balance of team totals.
     const refereeTeams = teams.filter(team => team.members.some(student => student.isReferee));
