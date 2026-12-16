@@ -1045,7 +1045,7 @@ window.changeGagaScore = function(no, val) {
 
 window.resetAllScoresDB = function() {
     if(!currentClass) return;
-    if(confirm("이 학급의 개인·팀 점수를 0점으로 초기화하고 모든 학생이 GAR을 다시 사용할 수 있게 할까요?")) {
+    if(confirm("이 학급의 개인·팀 점수를 0점으로 초기화하고 모든 학생이 VAR을 다시 사용할 수 있게 할까요?")) {
         individualChanges = {};
         const startedAt = Math.max(Date.now(), challengeLesson.startedAt + 1);
         challengeLesson = { startedAt, used: [] };
@@ -2050,7 +2050,7 @@ window.runGagaChallenge = function(action, studentNo) {
             timerModel.challenge = { requester: null, participantNos: getChallengeParticipantNumbers(),
                 referees: [], votes: {}, teacherVote: null, wasRunning: timerModel.running };
             setGagaTimerRunning(false);
-            document.getElementById('timer-phase-label').textContent = 'GAR 판정 중';
+            document.getElementById('timer-phase-label').textContent = 'VAR 판정 중';
             cue = 'hold';
             focus = '[data-challenge-action="register"]:enabled, [data-challenge-action="cancel"]';
             break;
@@ -2058,7 +2058,7 @@ window.runGagaChallenge = function(action, studentNo) {
             if (!review || review.requester) return;
             const student = challengeParticipants(roster, review.participantNos || []).find(item => Number(item.no) === studentNo);
             if (!student || challengeLesson.used.includes(studentNo)) {
-                alert('전체 점수 초기화 이후 GAR을 사용하지 않은 참가 학생을 선택해주세요.');
+                alert('전체 점수 초기화 이후 VAR을 사용하지 않은 참가 학생을 선택해주세요.');
                 return;
             }
             challengeLesson.used.push(studentNo);
@@ -2154,7 +2154,7 @@ function renderTimerScreen() {
 
     screen.dataset.phase = state.phase;
     document.getElementById('timer-challenge-button').disabled = state.phase === 'done';
-    phase.textContent = timerModel.challenge ? 'GAR 판정 중' : state.phase === 'intro' ? '시작 준비' : state.phase === 'done' ? '경기 종료!' : state.phase === 'final' ? '마지막 10초!' : '경기 중';
+    phase.textContent = timerModel.challenge ? 'VAR 판정 중' : state.phase === 'intro' ? '시작 준비' : state.phase === 'done' ? '경기 종료!' : state.phase === 'final' ? '마지막 10초!' : '경기 중';
     word.textContent = state.phase === 'intro' ? (state.startStage === 4 ? 'GO!' : 'START LIGHTS')
         : showGo ? '가가볼 시작!' : state.phase === 'final' ? finalTimerWords[state.number]
         : state.phase === 'done' ? 'TIME UP!' : 'GAGA BALL';
