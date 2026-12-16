@@ -13,7 +13,43 @@ function mountComicViewer() {
     const image = document.getElementById('gagaball-comic-image');
     const back = document.getElementById('gagaball-comic-back');
     const episodes = list.querySelectorAll('[data-comic-src]');
+    const expand = document.getElementById('comic-expand');
     let selectedEpisode;
+    let ownsFullscreen = false;
+
+    function setExpanded(active) {
+        dialog.classList.toggle('expanded', active);
+        expand.textContent = active ? '전체화면 종료' : '전체화면';
+        expand.setAttribute('aria-pressed', String(active));
+    }
+    async function collapse() {
+        setExpanded(false);
+        if (ownsFullscreen && document.fullscreenElement === document.documentElement) {
+            ownsFullscreen = false;
+            await document.exitFullscreen().catch(() => {});
+        }
+    }
+    expand.addEventListener('click', async () => {
+        if (dialog.classList.contains('expanded')) return collapse();
+        setExpanded(true);
+        // A modal dialog cannot itself be a Fullscreen API target.
+        if (!document.fullscreenElement && document.fullscreenEnabled) {
+            try {
+                await document.documentElement.requestFullscreen();
+                ownsFullscreen = true;
+                if (!dialog.open || !dialog.classList.contains('expanded')) await collapse();
+            } catch {
+                // Keep the viewport-sized layout when native fullscreen is unavailable.
+            }
+        }
+    });
+    document.addEventListener('fullscreenchange', () => {
+        if (ownsFullscreen && !document.fullscreenElement) {
+            ownsFullscreen = false;
+            setExpanded(false);
+        }
+    });
+    dialog.addEventListener('close', collapse);
 
     function showList() {
         heading.textContent = opener.textContent;

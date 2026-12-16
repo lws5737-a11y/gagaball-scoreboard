@@ -233,7 +233,24 @@ html[data-console=compact] .picker-student img { display:none; }
 .gagaball-comic-toolbar h2 { font-size:clamp(1rem, 2.4vw, 1.35rem); font-weight:800; }
 .gagaball-comic-navigation { display:flex; gap:.4rem; }
 .gagaball-comic-navigation [hidden] { display:none; }
-.gagaball-comic-dialog img:not([hidden]) { display:block; width:100%; height:auto; }
+.gagaball-comic-dialog.expanded {
+    width:100%; max-width:100%; height:100dvh; max-height:100dvh;
+    border:0; border-radius:0;
+}
+.gagaball-comic-dialog[open]:has(img:not([hidden])) {
+    display:grid; grid-template-rows:auto minmax(0, 1fr);
+    height:96dvh; overflow:hidden;
+}
+.gagaball-comic-dialog[open].expanded { height:100dvh; }
+.gagaball-comic-dialog img:not([hidden]) {
+    display:block; width:100%; height:100%; min-height:0; object-fit:contain;
+}
+.gagaball-comic-toolbar h2 { overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+.gagaball-comic-navigation { flex:none; }
+@media (max-width:600px), (max-height:500px) {
+    .gagaball-comic-toolbar { padding:.2rem .4rem; gap:.25rem; }
+    .gagaball-comic-navigation .game-action { padding:.25rem .45rem; min-height:36px; font-size:.8rem; }
+}
 .gagaball-comic-list { padding:.75rem; }
 .gagaball-comic-list li + li { margin-top:.5rem; }
 .gagaball-comic-list button {

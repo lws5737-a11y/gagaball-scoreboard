@@ -45,7 +45,7 @@ function avatarButton(person, action, label, { disabled = false, vote = '' } = {
 
 export function challengePanel(review, students, lesson) {
     if (!review) return '';
-    const heading = '<h2>VAR</h2><p lang="en">Vote-Assisted Review</p>';
+    const heading = '<h2>VAR</h2><p lang="en">Voting Assistant Referee</p>';
     if (review.requester === null) {
         const players = challengeParticipants(students, review.participantNos || []);
         const used = new Set(lesson.used);
