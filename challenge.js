@@ -48,11 +48,10 @@ export function challengePanel(review, students, lesson) {
             const usedAlready = used.has(Number(student.no));
             return avatarButton(student, 'register', usedAlready ? '사용 완료' : '요청 가능', { disabled: usedAlready });
         }).join('');
-        return heading + `<p>GAR을 요청한 참가 학생의 아바타를 선택하세요. 수업당 1회 요청할 수 있습니다.</p>
+        return heading + `<p>GAR을 요청한 참가 학생의 아바타를 선택하세요. 전체 점수 초기화 전까지 학생마다 한 번만 요청할 수 있습니다.</p>
             ${players.length ? '<div class="challenge-avatar-grid">' + choices + '</div>'
                 : '<p>현재 경기의 참가 명단이 없습니다. 선수 추첨 또는 팀전 시작 후 이용할 수 있습니다.</p>'}
-            <div class="challenge-actions">${actionButton('요청 취소', 'cancel')}
-            ${used.size ? actionButton('새 수업 시작', 'reset') : ''}</div>`;
+            <div class="challenge-actions">${actionButton('요청 취소', 'cancel')}</div>`;
     }
     const tally = challengeTally(review);
     const cards = review.referees.map(referee => {
@@ -80,4 +79,11 @@ export function bindChallengeControls(root, act) {
         if (!target || target.disabled) return;
         act(target.dataset.challengeAction, Number(target.dataset.student));
     });
+}
+
+export function rosterChallengeLesson(students, lesson) {
+    const startedAt = students.reduce((latest, student) => Math.max(latest, student.garResetAt || 0), 0);
+    const used = students.filter(student => student.garUsed && student.garResetAt === startedAt)
+        .map(student => Number(student.no));
+    return mergeChallengeLesson({ startedAt, used }, lesson);
 }
