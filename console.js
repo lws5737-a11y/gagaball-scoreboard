@@ -1,5 +1,5 @@
 import { onSnapshot, runTransaction } from 'https://www.gstatic.com/firebasejs/11.6.1/firebase-firestore.js';
-import { escapeHTML as h, getCountdownState, getMatchReferees } from './app-utils.js';
+import { escapeHTML as h, scoreChangeLabel, getCountdownState, getMatchReferees } from './app-utils.js';
 import { timerPosition, roomConnectionStatus, pruneTVRooms } from './state-sync.js';
 import { bindChallengeControls, challengePanel, mergeChallengeLesson } from './challenge.js';
 
@@ -15,7 +15,7 @@ export function mountConsole(api) {
 
     if (!client) { client = crypto.randomUUID(); sessionStorage.setItem('gaga-device', client); }
     const button = (label, action, args = [], extra = '') => `<button type="button" data-action="${action}" data-args="${h(JSON.stringify(args))}" ${extra}>${label}</button>`;
-    root.innerHTML = `<div class="console-tools"><button id="console-toggle" type="button" aria-expanded="false">진행 도구</button><span id="console-link-state" role="status"></span></div>
+    root.innerHTML = `<div class="console-tools"><button id="page-fullscreen" type="button">⛶ 전체 화면</button><button id="console-toggle" type="button" aria-expanded="false">진행 도구</button><span id="console-link-state" role="status"></span></div>
       <section id="console-settings" hidden aria-label="화면과 연결 설정">
         <h2>가가볼 진행 도구</h2><div id="console-code-panel" hidden><span>스마트폰에 입력할 TV 연결 코드</span><strong id="console-code-display"></strong></div><p id="console-settings-status" role="status"></p>
         <label>화면 <select id="console-mode"><option value="phone">스마트폰 단독</option><option value="remote">스마트폰 리모컨</option><option value="tv">모니터/TV모드</option></select></label>
@@ -39,6 +39,22 @@ export function mountConsole(api) {
         <nav aria-label="진행 메뉴">${['players', 'teams', 'game', 'records'].map((key, i) => button(['선수', '팀', '경기', '기록'][i], 'page', [key])).join('')}</nav>
       </main>`;
     const $ = id => document.getElementById(id);
+    function syncFullscreen() {
+        const active = Boolean(document.fullscreenElement);
+        $('page-fullscreen').textContent = active ? '⛶ 전체 화면 종료' : '⛶ 전체 화면';
+        $('page-fullscreen').setAttribute('aria-pressed', String(active));
+    }
+    async function toggleFullscreen() {
+        try {
+            if (document.fullscreenElement) await document.exitFullscreen();
+            else await document.documentElement.requestFullscreen();
+        } catch {
+            alert('이 브라우저에서 전체 화면으로 전환할 수 없습니다.');
+        }
+    }
+    $('page-fullscreen').onclick = toggleFullscreen;
+    document.addEventListener('fullscreenchange', syncFullscreen);
+    syncFullscreen();
     function settings(show = true) { $('console-settings').hidden = !show; $('console-toggle').setAttribute('aria-expanded', String(show)); }
     const viewport = document.querySelector('meta[name="viewport"]');
     const standardViewport = viewport?.content;
@@ -92,7 +108,7 @@ export function mountConsole(api) {
         if (!window.gagaCompact) return;
         const students = state.students;
         selected = new Set([...selected].filter(no => students.some(s => s.no === no && s.attendance)));
-        const score = s => `<div class="console-score">${button('−', 'changeGagaScore', [s.no, -1], `aria-label="${h(s.name)} 1점 빼기"`)}<b>${s.score || 0}</b>${button('+', 'changeGagaScore', [s.no, 1], `aria-label="${h(s.name)} 1점 더하기"`)}</div>`;
+        const score = s => `<div class="console-score">${button('−', 'changeGagaScore', [s.no, -1], `aria-label="${h(s.name)} 1점 빼기"`)}<b>${s.score || 0}${scoreChangeLabel(state.match.individualChanges?.[s.no])}</b>${button('+', 'changeGagaScore', [s.no, 1], `aria-label="${h(s.name)} 1점 더하기"`)}</div>`;
         const phone = mode === 'phone';
         const group = s => !s.attendance ? 2 : s.gagaDrawn ? 1 : 0;
         const roster = phone ? [...students].sort((a,b) => group(a) - group(b)) : students;
@@ -110,7 +126,7 @@ export function mountConsole(api) {
           <div class="console-selection">${button('심판 임명','picker',['referee'])}${button('왕중왕전','picker',['champions'])}${button('커플 대진 조정','matchPair',[],'aria-haspopup="dialog" aria-controls="match-pair-dialog"')}</div>
           ${roster.map(rosterRow).join('')}${button('추첨 기록 초기화','resetGagaDraw')}`;
         else if (page === 'teams') html = `<h2>팀 편성</h2><div class="console-draw"><label>팀 수 <select id="console-team-count">${[2,4,6,8].map(n=>`<option>${n}</option>`).join('')}</select></label>${button('밸런스 편성','teams')}${button('팀전 시작','focus',[0],state.match.teams.length < 2 ? 'disabled' : '')}${button('팀 초기화','resetGagaTeams')}</div>
-          ${state.match.teams.map(team => `<article class="console-team"><h3>${team.id}팀 <span>${team.score}점</span></h3><div class="console-team-members">${team.members.map(s=>`<span>${h(s.name)}</span>`).join(' · ')}</div>
+          ${state.match.teams.map(team => `<article class="console-team"><h3>${team.id}팀 <span>${team.score}점</span></h3><div class="console-team-members">${team.members.map(s=>`<span>${h(s.name)} · ${s.score || 0}${scoreChangeLabel(s.pointChange ?? team.score)}</span>`).join(' · ')}</div>
           <div class="console-row">${button('− 1점','addGagaTeamScore',[team.id,-1])}${button('+ 1점','addGagaTeamScore',[team.id,1])}${team.id%2 ? button('이 경기 보기','focus',[Math.floor((team.id-1)/2)]) : ''}</div></article>`).join('')}`;
         else if (page === 'game' && state.match.view === 'team' && focusedMatch < 0) {
           html = `<h2>팀전 준비</h2><p>팀 편성을 확인하고 경기를 시작해주세요.</p>${button('팀전 시작','focus',[0],state.match.teams.length < 2 ? 'disabled' : '')}`;
@@ -129,7 +145,7 @@ export function mountConsole(api) {
           <label class="console-volume">${mode === 'remote' ? 'TV 음량' : '음량'} <input id="console-volume" type="range" min="0" max="100" value="${Math.round(state.match.volume*100)}"></label>
           ${button(`${mode === 'remote' ? 'TV ' : ''}${state.match.muted ? '음소거 해제' : '음소거'}`, 'toggleGlobalMute', [], `aria-pressed="${!!state.match.muted}"`)}
           ${mission ? '' : button('미션 추첨','mission',[],state.busy?'disabled':'')}${state.busy?'<p>미션 추첨 중…</p>':''}${mission?`<aside class="console-mission"><b>${h(mission.text)}</b><p>${h(mission.desc)}</p></aside>`:''}
-          ${teamGame ? playingTeams.map(t=>`<article class="console-team"><h3>${t.id}팀 <span>${t.score}점</span></h3><div class="console-team-members">${t.members.map(s=>button(`${s.isKing?'👑 ':''}${h(s.name)} · ${s.score||0}`, 'toggleTeamKing',[t.id,s.no],`aria-label="${h(s.name)} 왕 선택" aria-pressed="${!!s.isKing}"`)).join('')}</div><div class="console-row">${button('− 1점','addGagaTeamScore',[t.id,-1])}${button('+ 1점','addGagaTeamScore',[t.id,1])}</div></article>`).join('') : players.map(s=>`<article class="console-student"><strong>${h(s.name)}${state.match.wanted.includes(s.no)?' · WANTED ★':''}</strong>${score(s)}</article>`).join('')}
+          ${teamGame ? playingTeams.map(t=>`<article class="console-team"><h3>${t.id}팀 <span>${t.score}점</span></h3><div class="console-team-members">${t.members.map(s=>button(`${s.isKing?'👑 ':''}${h(s.name)} · ${s.score||0}${scoreChangeLabel(s.pointChange ?? t.score)}`, 'toggleTeamKing',[t.id,s.no],`aria-label="${h(s.name)} 왕 선택" aria-pressed="${!!s.isKing}"`)).join('')}</div><div class="console-row">${button('− 1점','addGagaTeamScore',[t.id,-1])}${button('+ 1점','addGagaTeamScore',[t.id,1])}</div></article>`).join('') : players.map(s=>`<article class="console-student"><strong>${h(s.name)}${state.match.wanted.includes(s.no)?' · WANTED ★':''}</strong>${score(s)}</article>`).join('')}
           <div class="console-row">${!teamGame?button('선수 결과 보기','showDraw'):''}${button(teamGame?'다음 경기':'다음 추첨','next')}${button('명예의 전당','switchGagaTab',['rank'])}</div>`;
         } else html = `<h2>점수 기록</h2><p>현재 누적 개인 점수입니다.</p>${[...students].sort((a,b)=>b.score-a.score||a.no-b.no).map(s=>`<article class="console-student"><strong>${h(s.name)}</strong>${score(s)}</article>`).join('')}${button('TV에 순위 표시','switchGagaTab',['rank'])}${button('백업 내려받기','backup')}`;
         const values = Object.fromEntries(['console-count','console-team-count'].map(id=>[id,$(id)?.value]));
@@ -369,7 +385,7 @@ export function mountConsole(api) {
             if(name==='unlock' && mode!=='remote')api.unlock();
             if(name==='host')await host();if(name==='join')await join();if(name==='disconnect')await disconnect();
             if(name==='cleanupRooms')await cleanupRooms();
-            if(name==='fullscreen')await document.documentElement.requestFullscreen();
+            if(name==='fullscreen')await toggleFullscreen();
             render();return;
         }
         if(controlError())throw new Error(controlError());
