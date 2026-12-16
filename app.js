@@ -1978,6 +1978,13 @@ function syncChallengeCue(cue, audible) {
         audioFiles[key].onended = null;
         window.stopMP3(key);
     }
+    if (cue.kind === 'abstain' && audible && !window.gagaRemoteMuted && !window.isGlobalMuted
+        && cue.announcementId && cue.announcementId !== lastChallengeAnnouncementId
+        && Object.hasOwn(finalChallengeVoiceKeys, cue.decision)) {
+        lastChallengeAnnouncementId = cue.announcementId;
+        window.playMP3(finalChallengeVoiceKeys[cue.decision]);
+        return;
+    }
     if (!audible || window.gagaRemoteMuted || window.isGlobalMuted || !Object.hasOwn(challengeVoiceKeys, cue.kind)) {
         if (cue.announcementId) lastChallengeAnnouncementId = cue.announcementId;
         return;
