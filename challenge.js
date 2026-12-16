@@ -1,18 +1,23 @@
 import { escapeHTML } from './app-utils.js';
 
-const labels = { out: '아웃', noOut: '노아웃' };
+const labels = { out: '아웃', noOut: '노아웃', abstain: '기권', uphold: '원심 유지' };
 
 export function challengeTally(review) {
     const votes = review.referees.map(referee => review.votes[referee.no]);
     if (review.referees.length % 2 === 0) votes.push(review.teacherVote);
     const out = votes.filter(vote => vote === 'out').length;
     const noOut = votes.filter(vote => vote === 'noOut').length;
-    const decision = out + noOut < votes.length ? null : out > noOut ? 'out' : 'noOut';
-    return { out, noOut, decision };
+    const abstain = votes.filter(vote => vote === 'abstain').length;
+    let decision = null;
+    if (out + noOut + abstain === votes.length) {
+        decision = out === noOut ? 'uphold' : out > noOut ? 'out' : 'noOut';
+    }
+    return { out, noOut, abstain, decision };
 }
 
 export function nextChallengeVote(vote) {
-    return vote === 'out' ? 'noOut' : 'out';
+    if (vote === 'out') return 'noOut';
+    return vote === 'noOut' ? 'abstain' : 'out';
 }
 
 export function challengeParticipants(students, numbers) {
@@ -63,11 +68,11 @@ export function challengePanel(review, students, lesson) {
         cards.push(avatarButton({ no: '', name: '교사', customAvatar: 'images/pe-teacher.webp' }, 'teacher',
             labels[review.teacherVote] || '미입력', { vote: review.teacherVote || '' }));
     }
-    const count = `아웃 ${tally.out}표 · 노아웃 ${tally.noOut}표`;
+    const count = `아웃 ${tally.out}표 · 노아웃 ${tally.noOut}표 · 기권 ${tally.abstain}표`;
     const result = tally.decision ? `<div class="challenge-result" data-decision="${tally.decision}" role="status">
         <span>최종 판정</span><strong>${labels[tally.decision]}</strong><span>${count}</span></div>` : '';
     return heading + result + `<p>요청 학생 · <strong>${escapeHTML(review.requester.name)}</strong></p>
-        <p>아바타를 누르면 아웃과 노아웃이 번갈아 표시됩니다.</p>
+        <p>아바타를 누를 때마다 아웃 → 노아웃 → 기권 순으로 바뀝니다. 기권을 제외하고 동수면 원심을 유지합니다.</p>
         <div class="challenge-avatar-grid">${cards.join('')}</div>
         ${tally.decision ? '' : `<p role="status">${count}</p>`}
         <div class="challenge-actions">${actionButton('경기 재개', 'resume', tally.decision ? '' : 'disabled data-unavailable="true"')}</div>`;
