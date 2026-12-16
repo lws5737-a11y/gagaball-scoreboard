@@ -5,7 +5,7 @@ import { mergeSchoolState, normalizeMatchPairs, readMatchPairs, validateBackup, 
 import { hasOpposingMatchPair } from './match-pairs.js';
 import { mountConsole } from './console.js';
 import { mountGameScreens } from './game-screens.js';
-import { bindChallengeControls, challengePanel, challengeParticipants, challengeTally, mergeChallengeLesson, nextChallengeVote } from './challenge.js';
+import { bindChallengeControls, challengePanel, challengeParticipants, challengeTally, mergeChallengeLesson, rosterChallengeLesson, nextChallengeVote } from './challenge.js';
 import { scoreChangeLabel, readToggle, saveToggle, assignUniqueClassAvatars, pickAvatarStudents, confirmStudentAvatar, avatarPaths, buildRankingPages, escapeHTML, getCountdownState, rotateMatchReferee, getMatchReferees, getIndividualRefereeLimit, getRankingGridLayout, buildBalancedTeams, getTeamRefereePlan, isWantedMission, isValidMatchPair, pickIndividualPlayers, mergeStudent, normalizeClassName, sortParticipants, toggleTeamKingSelection, validateMissions } from './app-utils.js';
 
 // ==========================================
@@ -443,6 +443,10 @@ function matchRefereeMarkup(no, players) {
     return '<span class="match-referee-title">⚖️ 경기 심판</span><img class="match-referee-avatar" src="' + avatar + '" alt=""><strong>' + name + '</strong>';
 }
 function refreshSchoolViews() {
+    if (currentClass) {
+        challengeLesson = rosterChallengeLesson(classData[currentClass] || [], challengeLesson);
+        if (timerModel?.challenge) renderTimerChallenge();
+    }
     renderAvatarRound();
     showClassInputDate();
     renderIndividualReferees();
@@ -1041,9 +1045,15 @@ window.changeGagaScore = function(no, val) {
 
 window.resetAllScoresDB = function() {
     if(!currentClass) return;
-    if(confirm("모든 학생의 개인 점수와 팀 점수를 0점으로 초기화하시겠습니까?")) {
+    if(confirm("이 학급의 개인·팀 점수를 0점으로 초기화하고 모든 학생이 GAR을 다시 사용할 수 있게 할까요?")) {
         individualChanges = {};
-        classData[currentClass].forEach(s => s.score = 0);
+        const startedAt = Math.max(Date.now(), challengeLesson.startedAt + 1);
+        challengeLesson = { startedAt, used: [] };
+        classData[currentClass].forEach(student => {
+            student.score = 0;
+            student.garResetAt = startedAt;
+            student.garUsed = false;
+        });
         if(currentGagaTeams && currentGagaTeams.length > 0) {
             currentGagaTeams.forEach(t => {
                 t.score = 0;
@@ -2021,6 +2031,7 @@ window.runGagaChallenge = function(action, studentNo) {
     if (!currentClass || !timerModel || window.gagaReadOnly || window.gagaRemoteRouletteBusy
         || (window.gagaCanControl && !window.gagaCanControl())) return;
     const review = timerModel.challenge;
+    challengeLesson = rosterChallengeLesson(classData[currentClass] || [], challengeLesson);
     const previousDecision = review?.requester ? challengeTally(review).decision : null;
     const roster = classData[currentClass] || [];
     let focus = null;
@@ -2040,10 +2051,13 @@ window.runGagaChallenge = function(action, studentNo) {
             if (!review || review.requester) return;
             const student = challengeParticipants(roster, review.participantNos || []).find(item => Number(item.no) === studentNo);
             if (!student || challengeLesson.used.includes(studentNo)) {
-                alert('이번 수업에 아직 요청하지 않은 경기 참가 학생을 선택해주세요.');
+                alert('전체 점수 초기화 이후 GAR을 사용하지 않은 참가 학생을 선택해주세요.');
                 return;
             }
             challengeLesson.used.push(studentNo);
+            student.garUsed = true;
+            student.garResetAt = challengeLesson.startedAt;
+            saveData();
             review.requester = { no: studentNo, name: student.name };
             review.referees = getMatchReferees(roster, review.participantNos.map(no => ({ no })))
                 .map(item => ({ no: Number(item.no), name: item.name }));
@@ -2061,11 +2075,6 @@ window.runGagaChallenge = function(action, studentNo) {
             review.teacherVote = nextChallengeVote(review.teacherVote);
             cue = review.teacherVote;
             focus = '[data-challenge-action="teacher"]';
-            break;
-        case 'reset':
-            if (!review || review.requester || !confirm('이 학급의 새 수업을 시작하고 GAR 사용 기록을 초기화할까요?')) return;
-            challengeLesson = { startedAt: Math.max(Date.now(), challengeLesson.startedAt + 1), used: [] };
-            focus = '[data-challenge-action="register"]:enabled, [data-challenge-action="cancel"]';
             break;
         case 'cancel':
         case 'resume':
@@ -2928,7 +2937,7 @@ for (const name of trackedActions) {
         if (result !== false && ['executeGagaDraw', 'executeGagaTeams', 'startChampionsTournament'].includes(name)) presentationEffect = {
             id: crypto.randomUUID(), at: Date.now(), kind: name === 'executeGagaTeams' ? 'team' : 'draw' };
         if (!applyingMatch && JSON.stringify(before) !== JSON.stringify(schoolState())) {
-            undoEntries.push({ before, after: schoolState(), match }); undoEntries = undoEntries.slice(-15);
+            undoEntries.push({ name, before, after: schoolState(), match }); undoEntries = undoEntries.slice(-15);
             try { localStorage.setItem(`gaga-safety-backup:${userId}`, JSON.stringify({ version: 1, savedAt: Date.now(), school: before })); } catch {}
         }
         persistMatch(); return result;
@@ -2946,7 +2955,7 @@ window.selectClass = function(name) {
     const previous = localStorage.getItem(`gaga-match-v1:${userId}:${name}`);
     selectClassOriginal(name);
     undoEntries = [];
-    if (changed) challengeLesson = { startedAt: 0, used: [] };
+    if (changed) challengeLesson = rosterChallengeLesson(classData[name]);
     if (previous) {
         try {
             const state = JSON.parse(previous);
@@ -2998,6 +3007,7 @@ mountConsole({
     undo: () => {
         const entry = undoEntries.at(-1); if (!entry) return;
         try { const restored = mergeSchoolState(entry.after, entry.before, schoolState()); applySchool(restored); undoEntries.pop();
+            if (entry.name === 'resetAllScoresDB') challengeLesson = entry.match.challengeLesson;
             restoreMatch(entry.match, true); saveData(); refreshSchoolViews(); persistMatch(); }
         catch { alert('다른 변경과 겹쳐 되돌릴 수 없습니다. 백업과 현재 기록을 확인해주세요.'); }
     },
