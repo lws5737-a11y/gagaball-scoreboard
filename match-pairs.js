@@ -47,18 +47,19 @@ function findRefereeSeats(groups, seats, options) {
 
 function keepTeamRosters(teams, pairs, requireReferees) {
     if (teams.length < 4 || teams.length % 2) return false;
-    function order(remaining, refereeGames) {
+    function order(remaining, refereeGames, mismatchesLeft) {
         if (!remaining.length) return !requireReferees || refereeGames >= 2 ? [] : null;
         const [first, ...others] = remaining;
         for (const second of others) {
-            if (hasOpposingMatchPair([first, second], pairs)) continue;
+            const mismatch = Number(first.members.length !== second.members.length);
+            if (mismatch > mismatchesLeft || hasOpposingMatchPair([first, second], pairs)) continue;
             const hasReferee = [first, second].some(team => team.members.some(student => student.isReferee));
-            const next = order(others.filter(team => team !== second), refereeGames + Number(hasReferee));
+            const next = order(others.filter(team => team !== second), refereeGames + Number(hasReferee), mismatchesLeft - mismatch);
             if (next) return [first, second, ...next];
         }
         return null;
     }
-    const reordered = order(teams, 0);
+    const reordered = order(teams, 0, teams.reduce((sum, team) => sum + team.members.length, 0) % 2);
     if (!reordered) return false;
     reordered.forEach((team, index) => { team.id = index + 1; });
     teams.splice(0, teams.length, ...reordered);
