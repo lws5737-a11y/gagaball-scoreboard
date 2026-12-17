@@ -3,9 +3,9 @@ import { signInWithPopup, signOut, onAuthStateChanged } from "https://www.gstati
 import { doc, getDoc, runTransaction, onSnapshot } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-firestore.js";
 import { mergeSchoolState, normalizeMatchPairs, readMatchPairs, validateBackup, timerPosition } from './state-sync.js';
 import { hasOpposingMatchPair } from './match-pairs.js';
-import { mountConsole } from './console.js';
+import { mountConsole } from './console.js?v=var3';
 import { mountGameScreens } from './game-screens.js';
-import { bindChallengeControls, challengePanel, challengeParticipants, challengeTally, mergeChallengeLesson, rosterChallengeLesson, nextChallengeVote } from './challenge.js';
+import { bindChallengeControls, challengePanel, challengeParticipants, challengeTally, mergeChallengeLesson, rosterChallengeLesson, nextChallengeVote } from './challenge.js?v=var3';
 import { scoreChangeLabel, readToggle, saveToggle, assignUniqueClassAvatars, pickAvatarStudents, confirmStudentAvatar, avatarPaths, buildRankingPages, escapeHTML, getCountdownState, rotateMatchReferee, getMatchReferees, getIndividualRefereeLimit, getRankingGridLayout, buildBalancedTeams, getTeamRefereePlan, isWantedMission, isValidMatchPair, pickIndividualPlayers, mergeStudent, normalizeClassName, sortParticipants, toggleTeamKingSelection, validateMissions } from './app-utils.js';
 
 // ==========================================
@@ -2061,10 +2061,6 @@ window.runGagaChallenge = function(action, studentNo) {
                 alert('전체 점수 초기화 이후 VAR을 사용하지 않은 참가 학생을 선택해주세요.');
                 return;
             }
-            challengeLesson.used.push(studentNo);
-            student.garUsed = true;
-            student.garResetAt = challengeLesson.startedAt;
-            saveData();
             review.requester = { no: studentNo, name: student.name };
             review.referees = getMatchReferees(roster, review.participantNos.map(no => ({ no })))
                 .map(item => ({ no: Number(item.no), name: item.name }));
@@ -2086,8 +2082,19 @@ window.runGagaChallenge = function(action, studentNo) {
         case 'cancel':
         case 'resume':
             if (!review) return;
-            if (action === 'cancel' && review.requester) return;
-            if (action === 'resume' && (!review.requester || !challengeTally(review).decision)) return;
+            if (action === 'resume') {
+                if (!review.requester || !challengeTally(review).decision) return;
+                // Commit usage only when accepting the decision, so cancellation needs no rollback.
+                const no = review.requester.no;
+                const student = roster.find(item => Number(item.no) === no);
+                if (!student) return;
+                if (!challengeLesson.used.includes(no)) challengeLesson.used.push(no);
+                student.garUsed = true;
+                student.garResetAt = challengeLesson.startedAt;
+                saveData();
+            } else {
+                cue = 'cancel';
+            }
             delete timerModel.challenge;
             setGagaTimerRunning(action === 'resume' || review.wasRunning);
             break;
@@ -2095,7 +2102,7 @@ window.runGagaChallenge = function(action, studentNo) {
             return;
     }
 
-    const decision = review?.requester ? challengeTally(review).decision : null;
+    const decision = action !== 'cancel' && review?.requester ? challengeTally(review).decision : null;
     const changedDecision = decision !== previousDecision ? decision : null;
     if (cue) {
         const announcementId = changedDecision ? crypto.randomUUID() : timerModel.challengeCue?.announcementId;

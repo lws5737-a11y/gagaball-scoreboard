@@ -75,7 +75,7 @@ export function challengePanel(review, students, lesson) {
         <p>아바타를 누를 때마다 아웃 → 노아웃 → 기권 순으로 바뀝니다. 기권을 제외하고 동수면 원심을 유지합니다.</p>
         <div class="challenge-avatar-grid">${cards.join('')}</div>
         ${tally.decision ? '' : `<p role="status">${count}</p>`}
-        <div class="challenge-actions">${actionButton('경기 재개', 'resume', tally.decision ? '' : 'disabled data-unavailable="true"')}</div>`;
+        <div class="challenge-actions">${actionButton('요청 취소', 'cancel')}${actionButton('경기 재개', 'resume', tally.decision ? '' : 'disabled data-unavailable="true"')}</div>`;
 }
 
 export function bindChallengeControls(root, act) {

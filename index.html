@@ -9,7 +9,7 @@
 <script src="https://cdn.tailwindcss.com"></script>
 <link rel="stylesheet" href="style.css">
 <link rel="stylesheet" href="console.css">
-<link rel="stylesheet" href="game-screens.css">
+<link rel="stylesheet" href="game-screens.css?v=var3">
 </head>
 <body class="bg-gray-50 min-h-screen pb-28 sm:pb-32 text-slate-800 overflow-x-hidden w-full max-w-[100vw] no-select">
 <div id="console-root"></div>
@@ -122,7 +122,7 @@ Google 계정으로 시작하기
     <ul id="gagaball-comic-list" class="gagaball-comic-list">
         <li><button type="button" data-comic-src="images/gagaball-four-panel-comic.png" data-comic-alt="둘만 남은 두 학생이 서로에게 공을 치기 망설인다. 선생님이 커플 등록을 제안한다. 개인전에서는 두 학생이 서로 다른 경기에 뽑힌다. 팀전에서는 같은 팀이 되거나 서로 다른 경기에 나가 상대팀으로 만나지 않는다. 같은 팀이 된 두 학생이 하이파이브한다."><span>1화</span><strong>우리 둘이 맞붙으면? 커플 등록!</strong></button></li>
         <li><button type="button" data-comic-src="images/gagaball-four-panel-comic-02.png" data-comic-alt="두 선수가 공에 맞았는지를 두고 다툰다. 선생님이 말한다. 같은 장면도 보는 위치와 상황에 따라 다르게 보일 수 있어. 물론 네가 본 게 맞을 수도 있어. 하지만 우리가 심판에게 판정을 맡겼으니 심판의 판정을 존중해야 한단다. 두 학생은 서로 사과하고 공에 맞으면 솔직하게 인정하기로 한다. 의견은 심판에게 정중하게 말하고, 내 판단을 강요하거나 몸싸움을 하지 않는다."><span>2화</span><strong>공은 맞았을까?</strong></button></li>
-        <li><button type="button" data-comic-src="images/gagaball-four-panel-comic-03.png" data-comic-alt="아웃 판정을 받은 선수가 손을 들고 VAR(Voting Assistant Referee)을 요청한다. 선생님은 타이머를 멈추고 요청한 선수를 선택한다. 학생 심판 네 명이 아웃, 아웃, 노아웃, 기권 팻말을 든다. 네 번째 심판은 공이 잘 보이지 않아 기권한다. 심판 수가 짝수라 선생님도 아웃에 한 표를 더한다. 아웃 3표, 노아웃 1표, 기권 1표로 최종 판정은 아웃이다. 전체 점수 초기화 전까지 한 사람당 한 번만 요청할 수 있다."><span>3화</span><strong>투표로 다시 판정해요! VAR</strong></button></li>
+        <li><button type="button" data-comic-src="images/gagaball-four-panel-comic-03.png?v=var2" data-comic-alt="아웃 판정을 받은 선수가 손을 들고 VAR(Voting Assistant Referee)을 요청한다. 선생님은 타이머를 멈추고 요청한 선수를 선택한다. 학생 심판 네 명이 아웃, 아웃, 노아웃, 기권 팻말을 든다. 네 번째 심판은 공이 잘 보이지 않아 기권한다. 심판 수가 짝수라 선생님도 아웃에 한 표를 더한다. 아웃 3표, 노아웃 1표, 기권 1표로 최종 판정은 아웃이다. 전체 점수 초기화 전까지 한 사람당 한 번만 요청할 수 있다."><span>3화</span><strong>투표로 다시 판정해요! VAR</strong></button></li>
         <li><button type="button" data-comic-src="images/gagaball-four-panel-comic-04.png" data-comic-alt="학생들이 책상을 모아 가가볼 경기장을 만든다. 경기가 끝나자 책상과 의자를 어지럽게 둔 채 교실을 나서려 한다. 실망한 선생님이 이렇게 두고 가면 앞으로 우리 반은 가가볼을 할 수 없다고 말한다. 학생들은 경기만 끝났다는 걸 깨닫고 책상 줄을 맞추고 의자를 넣는다. 정리까지 해야 수업 끝! 내 자리와 친구들 자리까지 함께 확인해요."><span>4화</span><strong>경기 끝! 수업도 끝?</strong></button></li>
     </ul>
     <img id="gagaball-comic-image" alt="" hidden>
@@ -372,7 +372,10 @@ placeholder="엑셀에서 번호, 이름, 성별을 복사해 붙여넣으세요
             <p id="timer-phase-label" class="timer-phase-label">시작 준비</p>
             <p id="timer-audio-status" role="status"></p>
             <div id="timer-main-number" class="timer-main-number timer-race-lights" aria-live="off"><span class="timer-race-light active">●</span><span class="timer-race-light">●</span><span class="timer-race-light">●</span><span class="timer-race-light">●</span></div>
-            <p id="timer-word-label" class="timer-word-label">START LIGHTS</p>
+            <div class="timer-var-row">
+                <p id="timer-word-label" class="timer-word-label">START LIGHTS</p>
+                <button id="timer-challenge-button" type="button" onclick="window.runGagaChallenge('open')">⚖️ VAR</button>
+            </div>
             <label class="timer-seek-control" for="timer-seek-input">
                 <input id="timer-seek-input" class="timer-seek-input" type="range" min="0" max="103" step="0.05" value="0" aria-label="타이머 재생 위치" title="클릭하거나 드래그해서 재생 위치를 이동하세요" oninput="window.seekGagaTimer(this.value)">
                 <span class="timer-seek-times" aria-hidden="true"><span id="timer-seek-current">00:00</span><span id="timer-seek-total">01:43</span></span>
@@ -384,7 +387,6 @@ placeholder="엑셀에서 번호, 이름, 성별을 복사해 붙여넣으세요
         </div>
         <div class="timer-screen-controls">
             <button id="timer-pause-button" type="button" onclick="window.toggleGagaTimerPause()">⏸️ 일시정지</button>
-            <button id="timer-challenge-button" type="button" onclick="window.runGagaChallenge('open')">⚖️ VAR</button>
             <button type="button" onclick="window.restartGagaTimer()">↺ 다시 시작</button>
             <button type="button" onclick="window.toggleGagaTimerFullscreen()">⛶ 전체 화면</button>
             <button type="button" onclick="window.closeGagaTimer()">✕ 닫기</button>
@@ -473,6 +475,6 @@ placeholder="엑셀에서 번호, 이름, 성별을 복사해 붙여넣으세요
     </div>
 </div>
 
-<script type="module" src="./app.js"></script>
+<script type="module" src="./app.js?v=var3"></script>
 </body>
 </html>

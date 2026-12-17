@@ -268,7 +268,16 @@ html[data-console=compact] .picker-student img { display:none; }
 .gagaball-comic-list button:hover, .gagaball-comic-list button:focus-visible { background:#fef3c7; }
 .gagaball-comic-list span { flex:none; color:#92400e; font-weight:800; }
 
-#timer-challenge-button { border-color:#fcd34d; background:#fbbf24; color:#422006; }
+.timer-var-row { display:flex; align-items:center; justify-content:center; gap:clamp(.35rem, 1vw, 1rem); }
+.timer-var-row .timer-word-label { min-height:0; font-size:clamp(.95rem, 1.65vw, 1.65rem); line-height:1.15; overflow-wrap:anywhere; }
+#timer-challenge-button, #console-root .console-timer button[data-action="challenge"] {
+    flex:none; min-height:48px; padding:.35rem clamp(.65rem, 1.5vw, 1.5rem);
+    border:2px solid #ffefae; border-radius:16px; background:#fbbf24; color:#422006;
+    font-size:clamp(1.4rem, 2.3vw, 2.2rem); font-weight:900; line-height:1.2;
+    box-shadow:0 3px 0 #a16207; cursor:pointer; touch-action:manipulation;
+}
+#timer-challenge-button:hover:not(:disabled) { background:#fde68a; }
+#timer-challenge-button:focus-visible { outline:3px solid white; outline-offset:3px; }
 #timer-challenge-button:disabled { opacity:.45; cursor:not-allowed; }
 #timer-challenge-panel {
     position:absolute;
